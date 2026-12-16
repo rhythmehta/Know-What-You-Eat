@@ -1,0 +1,153 @@
+@import '@fontsource-variable/dm-sans';
+
+:root {
+  font:
+    600 16px 'DM Sans Variable',
+    sans-serif;
+  background: #182b25;
+  color: #fff;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #182b25;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 20px;
+}
+#tools {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 22px;
+  right: 22px;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
+}
+.mode,
+#tools button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  background: rgba(15, 27, 24, 0.82);
+  border: 1px solid #ffffff36;
+  border-radius: 40px;
+  height: 44px;
+  padding: 0 17px;
+  box-sizing: border-box;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 12px #11241716;
+}
+.mode {
+  margin-right: auto;
+}
+#tools.guided .mode {
+  visibility: hidden;
+}
+#tools button {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#tools #vr {
+  color: #192b21;
+  background: #bef680;
+}
+#tools #expand {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+#tools button:hover {
+  border-color: white;
+  filter: brightness(1.13);
+}
+#tools svg {
+  height: 19px;
+  width: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#notice {
+  position: fixed;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffdda0;
+  color: #261b09;
+  border-radius: 20px;
+  padding: 8px 18px;
+  text-align: center;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+a-scene canvas.a-canvas {
+  cursor: auto !important;
+}
+a-scene canvas.a-canvas.a-mouse-cursor-hover {
+  cursor: pointer !important;
+}
+/* Leave the worktop controls clear when the kitchen fills a landscape window. */
+@media (min-aspect-ratio: 13/10) and (max-aspect-ratio: 7/4),
+  (min-aspect-ratio: 13/10) and (max-height: 710px) {
+  #tools {
+    left: 6px;
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  #tools .mode {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  #mode-label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #tools #vr {
+    position: fixed;
+    left: 6px;
+    top: 50%;
+    width: 44px;
+    height: auto;
+    padding: 10px 0;
+    gap: 5px;
+    font-size: 12px;
+    flex-direction: column;
+    transform: translateY(-50%);
+  }
+}
+@media (max-width: 550px) {
+  #tools {
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .mode,
+  #tools button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
