@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawProgress, nutritionFrame, spokenDetail } from '../src/nutrition-display.js';
+import {
+  dayCalorieLabel,
+  drawProgress,
+  mealCalorieLabel,
+  nutritionFrame,
+  spokenDetail,
+} from '../src/nutrition-display.js';
 import { newState, savePlan, logMeal } from '../src/model.js';
 
 const meal = { recipeId: 'tofu-bowl', servings: 1.5, green: 'spinach' };
@@ -37,6 +43,24 @@ const choices = {
 const bowl = { ...meal, servings: 1 };
 const skillet = { ...bowl, recipeId: 'tofu-rice' };
 
+test('calorie labels use the active profile, logged intake and current portion', () => {
+  const connected = { ...data, healthConnected: true };
+  assert.equal(dayCalorieLabel(data), 'Today · 1,460 kcal of 2,100 kcal');
+  assert.equal(dayCalorieLabel(connected), 'Today · 1,460 kcal of 2,060 kcal');
+  assert.equal(mealCalorieLabel(bowl, true), '510 kcal per serving');
+  assert.equal(
+    mealCalorieLabel({ ...bowl, servings: 1.5, green: 'broccoli' }),
+    '786 kcal · This meal',
+  );
+  const planned = savePlan(connected, meal);
+  assert.equal(dayCalorieLabel(planned), dayCalorieLabel(connected));
+  const eaten = logMeal(planned, planned.meals[0].id);
+  assert.equal(dayCalorieLabel(eaten), 'Today · 2,225 kcal of 2,060 kcal');
+  eaten.meals[0].nutrients.kcal = null;
+  assert.equal(dayCalorieLabel(eaten), 'Today · Partial intake · 2,060 kcal target');
+  assert.equal(mealCalorieLabel(bowl, true), '510 kcal per serving');
+});
+
 test('each comparison previews a single serving, leaving today and the plan untouched', () => {
   const planned = savePlan(data, meal);
   const saved = structuredClone(planned);
@@ -56,13 +80,7 @@ test('each comparison previews a single serving, leaving today and the plan unto
     scale: 120,
   });
   assert.equal(frame.copy[0], 'Protein +32 g · 84 g eaten · 116 g after · 120 g daily target');
-  assert.deepEqual(
-    frame.highlights.map((r) => [r.label, r.delta]),
-    [
-      ['Iron', '+3 mg'],
-      ['Calcium', '+200 mg'],
-    ],
-  );
+  assert.deepEqual(frame.highlights, []);
   const detail = nutritionFrame(view, 'nutrition', bowl);
   assert.equal(detail.rows[0].delta, '+510 kcal');
   assert.deepEqual(detail.rows.slice(1), frame.rows);

@@ -27,7 +27,7 @@ function porcelain(T, profile) {
 
 // A single inlay moves with the serving. Use the same positions and units on
 // both plates, including when a spoken request isolates just one nutrient.
-function previewGlaze(ctx, text, title, rows, micros) {
+function previewGlaze(ctx, text, title, rows, micros, calories) {
   text(title, 162, 18, 22, '#fffdf0', 254);
   if (rows.length === 1) {
     const row = rows[0];
@@ -37,18 +37,18 @@ function previewGlaze(ctx, text, title, rows, micros) {
     text(total, 162, 114, 18, '#e1efe6', 266, 620);
     return;
   }
-  // The highlights keep their place when the other four micronutrients
-  // replace the macro row. Put shorter names on the narrow upper bevel.
-  const overview = micros.length > 0;
+  const overview = rows.length === 3;
   if (overview) {
+    if (calories) text(calories, 162, 43, 23, '#ffdc95', 278, 780);
     rows.forEach((row, i) => {
       const center = 162 + (i - 1) * 99;
-      text(row.label, center, 47, 18, '#ebf4eb', 90, 630);
-      drawProgress(ctx, row, center - 43, 64, 86, 10);
-      text(row.delta, center, 84, 21, row.color, 88, 760);
+      text(row.label, center, 72, 18, '#ebf4eb', 90, 630);
+      drawProgress(ctx, row, center - 43, 91, 86, 10);
+      text(row.delta, center, 115, 21, row.color, 88, 760);
     });
+    return;
   }
-  const nutrients = overview ? micros : rows;
+  const nutrients = rows;
   nutrients.forEach((row, i) => {
     const center = i % 2 ? 236 : 88;
     const y = 113 - 35 * Math.floor(i / 2);
@@ -57,7 +57,7 @@ function previewGlaze(ctx, text, title, rows, micros) {
   });
 }
 
-function glaze(ctx, title, sub, rows, selected, choices, micros) {
+function glaze(ctx, title, sub, rows, selected, choices, micros, calories) {
   const face = rows[0]?.preview ? previewFace : standardFace;
   ctx.setTransform(3, 0, 0, (previewFace * 3) / face, 0, 0);
   ctx.clearRect(0, 0, width, face);
@@ -75,7 +75,7 @@ function glaze(ctx, title, sub, rows, selected, choices, micros) {
     ctx.fillStyle = color;
     ctx.fillText(s, x, y, max);
   };
-  if (rows[0]?.preview) return previewGlaze(ctx, text, title, rows, micros);
+  if (rows[0]?.preview) return previewGlaze(ctx, text, title, rows, micros, calories);
   if (!rows.length) {
     if (choices) {
       choices.forEach((s, i) => text(s, i === 0 ? 90 : 234, 42, 21, '#fffdf0', 122));
@@ -88,17 +88,19 @@ function glaze(ctx, title, sub, rows, selected, choices, micros) {
         23,
         selected ? '#c6fb98' : '#fffdf0',
       );
-      if (sub) text(sub, 162, 56, 17, '#d7e6dc', 252, 550);
+      if (calories) text(calories, 162, 56, 21, gold, 252, 760);
+      else if (sub) text(sub, 162, 56, 17, '#d7e6dc', 252, 550);
     }
     return;
   }
   const single = rows.length === 1;
-  text(title, 162, 19, 23, '#fffdf0', 268);
+  text(title, 162, calories ? 13 : 19, 23, '#fffdf0', 268);
+  if (calories) text(calories, 162, 33, 17, gold, 268, 760);
   rows.forEach(({ color, label, ratio, value }, i) => {
     const span = single ? 280 : 80;
     const center = single ? 162 : 162 + (i - 1) * 102;
     const x = center - span / 2;
-    const y = 41;
+    const y = calories ? 51 : 41;
     const bar = (length, tone, size) => {
       ctx.beginPath();
       ctx.strokeStyle = tone;
@@ -127,8 +129,9 @@ function glaze(ctx, title, sub, rows, selected, choices, micros) {
     ctx.restore();
     if (single) {
       const pct = ratio === null ? '' : '  ·  ' + Math.round(ratio * 100) + '% of target';
-      text(label + '  ' + value + pct, center, 63, 20, color, 280);
-    } else text(ratio === null ? value : label, center, 63, 20, color, 87);
+      text(label + '  ' + value + pct, center, 71, 20, color, 280);
+    } else
+      text(ratio === null ? value : label + ' ' + value, center, calories ? 72 : 63, 17, color, 98);
   });
 }
 
@@ -202,7 +205,17 @@ export function createPlateRings(T) {
   object.add(body, rim, focus);
 
   let stamp;
-  function update({ title, sub, rows = [], servings, selected, over, choices, micros = [] }) {
+  function update({
+    title,
+    sub,
+    rows = [],
+    servings,
+    selected,
+    over,
+    choices,
+    micros = [],
+    calories,
+  }) {
     object.visible = true;
     // Keep the foot on the counter and leave room for the additions without
     // reducing the type size. The vessel sits on the new upper surface.
@@ -211,10 +224,20 @@ export function createPlateRings(T) {
     focus.visible = !!(over || selected);
     // The first paint can precede the local font. Repaint the glaze when it loads.
     const fontReady = document.fonts?.check('710 23px "DM Sans Variable"');
-    const next = JSON.stringify([title, sub, rows, servings, selected, choices, micros, fontReady]);
+    const next = JSON.stringify([
+      title,
+      sub,
+      rows,
+      servings,
+      selected,
+      choices,
+      micros,
+      calories,
+      fontReady,
+    ]);
     if (stamp === next) return;
     object.userData = { keys: [...rows, ...micros].map((r) => r.key), servings, title };
-    glaze(ctx, title, sub, rows, selected, choices, micros);
+    glaze(ctx, title, sub, rows, selected, choices, micros, calories);
     map.needsUpdate = true;
     stamp = next;
   }

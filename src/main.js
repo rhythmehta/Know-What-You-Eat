@@ -109,7 +109,7 @@ let ctx, texture;
 let syncShelf, renderSpace, shelfActive, anchorHeight;
 const voice = {
   active: false,
-  captions: false,
+  captions: true,
   phase: 'idle',
   step: 'start',
   detail: 'none',
@@ -117,6 +117,7 @@ const voice = {
   message: '',
 };
 let resumeStep = 'start';
+let missedAnswers = 0;
 function dismissDetail() {
   voice.detail = 'none';
   if (voice.step.startsWith('compare-')) voice.step = 'start';
@@ -141,6 +142,7 @@ const speech = createSpeech({
     const result = interpret(ui, voice.step, answer);
     if (result?.stop) return speech.stop();
     if (result?.captions !== undefined) {
+      missedAnswers = 0;
       voice.captions = result.captions;
       voice.error = '';
       return askAgain(voice.captions ? 'Captions on.' : 'Captions off.');
@@ -149,6 +151,7 @@ const speech = createSpeech({
       /^(?:go )?back[.!?]?$/i.test(answer.trim()) &&
       (voice.detail !== 'none' || voice.step.startsWith('compare-'));
     if (close || result?.detail || result?.actions?.[0] === 'micros') {
+      missedAnswers = 0;
       // Requests change the view, never the portion or the question in progress.
       dismissDetail();
       voice.error = '';
@@ -157,10 +160,18 @@ const speech = createSpeech({
       return askAgain();
     }
     if (!result || result.repeat) {
-      voice.error = result ? '' : 'Try saying  ·  ' + promptFor(ui, voice.step, voice.detail).hint;
+      if (!result && ++missedAnswers >= 2) {
+        speech.stop();
+        voice.phase = 'paused';
+        voice.message = 'Use the controls or choose Retry voice.';
+        updatePanel();
+        return;
+      }
+      voice.error = result ? '' : 'Not recognized · Try again';
       askAgain(result ? '' : 'I didn’t catch that.');
       return;
     }
+    missedAnswers = 0;
     applyActions(result.actions || [], result.step);
   },
 });
@@ -391,6 +402,7 @@ function choose(action, event) {
     return;
   if (action === 'voice') {
     voice.error = '';
+    missedAnswers = 0;
     if (voice.active) speech.stop();
     else {
       dismissDetail();
@@ -429,9 +441,11 @@ function applyActions(sequence, nextStep, fromKeys = false, hand, point) {
   if (action === 'micros') resumeStep = voice.step;
   if (before === 'micros' && action === 'back') nextStep = resumeStep;
   voice.error = '';
+  missedAnswers = 0;
   voice.detail = 'none';
   lastControl.set(before, action);
   for (const command of sequence) dispatch(command);
+  if (ui.screen === 'reset' && voice.active) speech.stop();
   if (before === 'sync') {
     window.clearTimeout(syncTimer);
     syncTimer = undefined;

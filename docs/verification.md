@@ -1,5 +1,29 @@
 # Prototype verification
 
+## Quest feedback revision · 19 December 2026
+
+The revision adds caption-first guidance, natural serving and position phrases, calorie labels, a unified meal draft and a separate demo menu. The [interaction review](design-review.md) explains the design decisions.
+
+**Automated checks passed.** On macOS arm64, `KWYE_VOICE_WAV=1 npm test` passed 64 Node tests and 14 production browser scenarios. These include 25 synthetic spoken turns and a stereo Quest 3 emulation. The speech test uses the local decoder with generated audio and a stubbed prompt output. `npm run build` also passed. Vite reported large chunks for the 3D framework and on-demand decoder.
+
+### Physical Quest 3S study
+
+**Pending.** No first-time wearer or physical headset was available for this revision. Give the wearer the task “Find a dinner that fits your day, adjust it, then log it.” Do not teach commands. Record the headset and Browser version, date, and test conditions.
+
+| Observation | Result |
+| --- | --- |
+| Answer first prompt with audio muted | Pending |
+| Retries and coaching needed | Pending |
+| Read dish calories seated and standing | Pending |
+| Adjust and save without logging | Pending |
+| Confirm once and undo the log | Pending |
+| Find Restart demo and reconnect | Pending |
+| Comfort, clipping or missed speech | Pending |
+
+Use the observations to fix friction before dispatching **Publish Quest demo**. The emulator and synthetic speech checks cannot establish physical readability, comfort or live microphone performance.
+
+## Earlier verification record
+
 16 December 2026 · macOS arm64 · Node.js 23.10.0 · npm 10.9.2 · A-Frame 1.8.0
 
 [Start the demo](../README.md#run-locally) · [See the interaction review](design-review.md) · [Compare the previous and current versions](comparison.html)

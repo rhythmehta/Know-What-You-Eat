@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { interpret, promptFor } from '../src/dialogue.js';
+import { speechGrammar } from '../src/local-recognition.js';
 import {
   getRecipe,
   logMeal,
@@ -68,6 +69,7 @@ test('one question per turn and all example replies work in the state displaying
     [ui('today', { data: logged })],
     [ui('micros')],
     [ui('reset')],
+    [ui('demo-options')],
   ]) {
     const { question, hint } = promptFor(view, step);
     assert.match(question, /^[^?]+\?$/);
@@ -81,6 +83,47 @@ test('one question per turn and all example replies work in the state displaying
     assert.equal(interpret(view, step, 'reset demo'), null);
     assert.equal(interpret(view, step, 'confirm reset'), null);
   }
+});
+
+test('natural serving and position phrases are in the local grammar and resolve only in context', () => {
+  for (const [phrase, serving] of [
+    ["I'd like one and a half portions", 1.5],
+    ['make it half', 0.5],
+    ['I want two servings', 2],
+    ['I ate one portion', 1],
+  ]) {
+    assert.ok(speechGrammar.includes(phrase.toLowerCase()), phrase);
+    assert.deepEqual(interpret(review, 'start', phrase), {
+      actions: ['serving-' + serving],
+      step: 'green',
+    });
+  }
+  for (const [side, index] of [
+    ['left', 0],
+    ['right', 1],
+  ]) {
+    const phrase = 'the one on the ' + side;
+    assert.ok(speechGrammar.includes(phrase));
+    assert.deepEqual(interpret(dishes, 'start', phrase), actions('open-' + options[index].id));
+  }
+  for (const phrase of [
+    'do not save changes',
+    "don't confirm and log",
+    'confirm and log or cancel',
+    'save changes and confirm log',
+    'not half',
+    'one or two',
+    'log as eaten and undo log',
+  ]) {
+    assert.equal(interpret(eating, 'confirm', phrase), null, phrase);
+    assert.equal(interpret(ui('today', { data: plan }), 'start', phrase), null, phrase);
+  }
+  assert.deepEqual(interpret(eating, 'confirm', 'save changes'), actions('save-changes'));
+  assert.deepEqual(interpret(eating, 'confirm', 'Confirm & log'), actions('confirm'));
+  const unavailable = { ...eating, draft: { ...eating.draft, greens: ['spinach'] } };
+  assert.match(promptFor(unavailable, 'confirm').question, /unavailable in the original plan/);
+  assert.doesNotMatch(promptFor(unavailable, 'confirm').hint, /save changes/i);
+  assert.equal(interpret(unavailable, 'confirm', 'save changes'), null);
 });
 
 test('caption requests stay separate from speech controls, details and meal confirmations', () => {
@@ -423,7 +466,7 @@ test('one explicit reply logs a visible plan directly and corrections open a dra
   }
   const justSaved = ui('today', { data: plan, note: 'Added to today’s plan' });
   assert.match(promptFor(justSaved).question, /^Plan saved\. Log as eaten/);
-  assert.deepEqual(interpret(justSaved, 'start', 'edit plan'), actions('edit-plan'));
+  assert.deepEqual(interpret(justSaved, 'start', 'edit plan'), actions('adjust-log'));
   const older = ui('today', { data: savePlan(logged, draft), mealPage: 1 });
   for (const phrase of ['log as eaten', 'adjust meal', 'I had half', 'undo log']) {
     assert.equal(interpret(older, 'start', phrase), null);
@@ -457,7 +500,7 @@ test('putting off a log acknowledges the plan without immediately asking again',
 });
 
 test('an optional adjustment only asks what changed, then reads the revised meal back once', () => {
-  assert.equal(promptFor(eating).question, 'What changed?');
+  assert.match(promptFor(eating).question, /servings.*greens/);
   for (const step of ['start', 'confirm']) {
     assert.deepEqual(interpret(eating, step, 'half a serving'), {
       actions: ['serving-0.5'],
@@ -475,7 +518,7 @@ test('an optional adjustment only asks what changed, then reads the revised meal
   const adjusted = { ...eating, draft: { ...draft, servings: 0.5 } };
   assert.match(
     promptFor(adjusted, 'confirm').question,
-    /half a serving of Tofu rice bowl with broccoli.*Confirm log/,
+    /half a serving of Tofu rice bowl with broccoli.*confirm and log/i,
   );
   assert.deepEqual(interpret(adjusted, 'confirm', 'confirm and log'), actions('confirm'));
   assert.deepEqual(interpret(adjusted, 'confirm', 'make a change'), { step: 'start' });

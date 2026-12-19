@@ -127,7 +127,7 @@ test('one-step logging keeps either dish in place and leaves undo away from the 
     assert.deepEqual(stand.userData, meal);
     assert.deepEqual(
       view(true).targets.map((t) => t.action),
-      ['voice'],
+      ['demo-options', 'voice'],
     );
     dispatch('undo-log');
     assert.match(view().copy.join(' '), /Planned.*1½ servings.*Broccoli/);
@@ -157,9 +157,7 @@ test('returning to both plates after logging or undoing uses today’s current i
   const logged = show('today', 'log', 'kitchen');
   assert.ok(logged.copy.includes('Protein +32 g · 116 g eaten · 148 g after · 120 g daily target'));
   assert.ok(logged.copy.includes('Protein +21 g · 116 g eaten · 137 g after · 120 g daily target'));
-  assert.ok(
-    logged.copy.includes('Calcium +155 mg · 810 mg eaten · 965 mg after · 1,000 mg daily target'),
-  );
+  assert.ok(logged.copy.includes('Today · 1,970 kcal of 2,100 kcal'));
   const undone = show('today', 'undo-log', 'kitchen');
   assert.deepEqual(undone.copy, choice.copy);
   assert.equal(ui.data.meals.length, 1);
@@ -186,10 +184,10 @@ test('switching nutrients repaints split tracks in place on the same ceramic rim
   let pose;
   const positions = new Map();
   for (const [detail, count] of [
-    ['none', 5],
+    ['none', 3],
     ['micros', 6],
     ['iron', 1],
-    ['none', 5],
+    ['none', 3],
   ]) {
     tracks.length = 0;
     const turn = { ...voice, detail, ...promptFor(ui, voice.step, detail) };
@@ -258,7 +256,7 @@ test('the orb matches its target and both front rims stay visible from the entry
         world.updateMatrixWorld(true);
         assert.deepEqual(
           view.targets.map((t) => t.action),
-          [...ui.options.map((r) => 'open-' + r.id), 'voice'],
+          [...ui.options.map((r) => 'open-' + r.id), 'demo-options', 'voice'],
         );
         const orb = world.getObjectByName('voice-orb').getWorldPosition(new T.Vector3());
         const { x, y, z } = view.targets.at(-1).pose;

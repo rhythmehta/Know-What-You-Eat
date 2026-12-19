@@ -1,5 +1,9 @@
 # AI use record
 
+## Quest feedback revision · 19 December 2026
+
+Codex implemented the user-approved voice guidance, calorie display, meal adjustment and demo navigation changes. It updated the tests, walkthrough and interaction review and captured the new screens from the running app. Automated speech used synthetic audio. A physical first-time-wearer study remains pending and is recorded in [verification](docs/verification.md).
+
 - **Project:** Know What You Eat, Group R, TU Berlin HCI
 - **Date:** 14–16 December 2026
 - **Tool:** OpenAI Codex, GPT-6, including coding subagents

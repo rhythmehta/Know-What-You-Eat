@@ -133,11 +133,12 @@ test('Quest 3 emulation · log a saved meal with one trigger press', async ({ pa
   await press('right', 'choose-tofu');
   await press('right', 'dishes');
   await expect(panel).toContainText('Protein +32 g');
-  await expect(panel).toContainText('Calcium +155 mg');
+  await expect(panel).toContainText('510 kcal per serving');
   await page.screenshot({ path: 'test-results/dishes-stereo.png' });
   await press('left', 'micros');
   await expect(scene).toHaveAttribute('data-screen', 'dishes');
   await expect(scene).toHaveAttribute('data-detail', 'micros');
+  await expect(panel).toContainText('Calcium +155 mg');
   await expect(panel).toContainText('Potassium +844 mg');
   await expect(panel).toContainText('Potassium +754 mg');
   await expect(panel).not.toContainText(/Protein \+|Eaten today|\+ This serving/i);

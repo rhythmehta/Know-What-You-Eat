@@ -1,4 +1,4 @@
-import { painter, ink, muted, lime, amber, tile, edge } from './painter.js';
+import { painter, ink, muted, lime, amber, tile, edge, H } from './painter.js';
 import {
   getRecipe,
   canUndo,
@@ -9,9 +9,21 @@ import {
   MICRO_KEYS,
   localDay,
 } from './model.js';
-import { slots, titleCase, servingLabel, servingsText, visibleMeals } from './session.js';
+import {
+  pendingEdits,
+  slots,
+  titleCase,
+  servingLabel,
+  servingsText,
+  visibleMeals,
+} from './session.js';
 import { healthCopy, profileSummary } from './health.js';
-import { drawProgress, nutritionFrame } from './nutrition-display.js';
+import {
+  dayCalorieLabel,
+  drawProgress,
+  mealCalorieLabel,
+  nutritionFrame,
+} from './nutrition-display.js';
 
 const labels = ['Calories', 'Protein', 'Carbs', 'Fat', 'Iron', 'Calcium'];
 const units = ['kcal', 'g', 'g', 'g', 'mg', 'mg'];
@@ -37,6 +49,27 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
   const dailyTargets = targetsFor(data);
   const expanded = voice?.detail === 'nutrition';
   const plan = plannedMeal(data);
+  const menuAvailable =
+    !!data.goal &&
+    [
+      'scan',
+      'ingredients',
+      'correct',
+      'dishes',
+      'recipe',
+      'review',
+      'eating',
+      'today',
+      'health',
+    ].includes(screen);
+  // Reserve a consistent header for the demo control in the compact layout.
+  const inset = data.goal ? 68 : 0;
+  const contentScale = (H - inset) / H;
+  if (inset) {
+    ctx.save();
+    ctx.translate(0, inset);
+    ctx.scale(1, contentScale);
+  }
   let heading;
   const title = (label, y = 137, size = 47) => {
     heading = label;
@@ -223,7 +256,7 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
   function scan() {
     todayLink();
     details();
-    if (plan) {
+    if (plan && !ui.kitchenLanding) {
       title('Your meal plan');
       hero(plan.recipeId, 212, 325, 280, plan.green);
       text(
@@ -368,15 +401,7 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
     toggle('details', expanded ? 'Hide details' : 'Details', 448);
     toggle('micros', showMicros ? 'Hide micros' : 'Micros', 608);
     button('today', 'Today', 768, 23, 144, 66, 'secondary', 'day', 24);
-    text(
-      detailed ? 'After / daily target' : 'Estimates per serving',
-      912,
-      133,
-      24,
-      530,
-      muted,
-      'right',
-    );
+    text(dayCalorieLabel(data), 480, 159, 23, 650, lime, 'center', 864);
     // Use the full spoken equivalent of the bars in the accessible description.
     const { text: rowText } = painter(ctx, focus, false);
     ui.options.forEach((r, i) => {
@@ -396,7 +421,7 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
       hero(r.id, cx, 258, 145, r.green);
       icon('right', x + 378, 236, 32, lime);
       text(r.name, cx, 339, 32, 740, ink, 'center', 392);
-      if (!showMicros) text(r.highlight, cx, 375, 24, 580, lime, 'center', 393);
+      if (!showMicros) text(mealCalorieLabel(meal, true), cx, 375, 25, 730, lime, 'center', 393);
       copy.push(...preview);
       [...rows, ...highlights].forEach((row, j) => {
         const y = showMicros ? 380 + j * 44 : expanded ? 422 + j * 58 : 417 + j * 48;
@@ -432,7 +457,7 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
     const { ingredients, steps, nutrients } = estimate(r.id, 1, r.green);
     hero(r.id, 794, 118, 196, r.green);
     title(r.name, 133);
-    sub('Ingredients for one serving', 192);
+    sub('One serving · ' + mealCalorieLabel({ recipeId: r.id, servings: 1, green: r.green }), 192);
     quantities(ingredients, 228);
     steps.forEach((step, i) => {
       const y = 352 + i * 47;
@@ -511,25 +536,30 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
       icon('swap', 879, 379, 27, lime);
     }
     quantities(ingredients, 424);
-    text(
-      (expanded ? 'Demo estimates for ' : 'Share of daily targets for ') + servingsText(servings),
-      48,
-      534,
-      23,
-      560,
-      muted,
-    );
+    text(mealCalorieLabel(draft) + ' · ' + servingsText(servings), 48, 534, 23, 560, muted);
     stats(nutrients, 550, { all: true });
     back();
     if (turn && turn !== 'confirm') return;
-    primary(
-      eating ? 'confirm' : 'save',
-      eating ? 'Confirm and log' : plan ? 'Update plan' : 'Save plan',
-      'check',
-    );
+    if (eating) {
+      button('back', 'Back', 48, 666, 190, 82, 'secondary', 'back', 25);
+      if (draft.greens.includes(green))
+        button('save-changes', 'Save changes', 250, 666, 300, 82, 'secondary', null, 27);
+      else
+        text(
+          'Unavailable in original plan · Can log as eaten',
+          250,
+          707,
+          22,
+          600,
+          amber,
+          'left',
+          305,
+        );
+      button('confirm', 'Confirm & log', 562, 666, 350, 82, 'primary', 'check', 28);
+    } else primary('save', plan ? 'Update plan' : 'Save plan', 'check');
   }
   function logActions() {
-    button('adjust-log', 'Adjust first', 387, 666, 211, 82, 'secondary', null, 25);
+    button('adjust-log', 'Adjust meal', 387, 666, 211, 82, 'secondary', null, 25);
     button('log', 'Log as eaten', 614, 666, 298, 82, 'primary', 'check', 27);
   }
   function today() {
@@ -553,7 +583,7 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
       text('✓  ' + status, 912, 136, 26, 650, lime, 'right', 590);
     }
     caption('Consumed', 48, 207);
-    text('Includes sample intake', 211, 207, 23, 500, muted, 'left', 228);
+    text(dayCalorieLabel(data).replace(/^Today · /, ''), 211, 207, 23, 650, lime, 'left', 235);
     details(458, 164);
     button('micros', 'View micros', 671, 164, 241, 66, 'secondary', 'bars', 24);
     stats(consumed, 240, { all: true, aggregate: true, progress: true });
@@ -569,7 +599,6 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
         : 'Eaten';
       text(flag, 254, 490, 24, 670, planned ? amber : lime);
       const actionX = entries.length === 1 ? 698 : 510;
-      if (planned) button('edit-plan', 'Edit plan', actionX, 459, 194, 64, 'secondary', 'edit', 23);
       if (canUndo(data, meal))
         button('undo-log', 'Undo log', actionX, 459, 194, 64, 'secondary', 'reset', 23);
       text(getRecipe(meal.recipeId).name, 254, 548, 33, 730);
@@ -617,19 +646,8 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
       );
     }
     const label = { scan: 'Kitchen', ingredients: 'Ingredients', dishes: 'Dishes' }[ui.returnTo];
-    button(
-      'reset',
-      'Reset demo',
-      48,
-      665,
-      planned ? 153 : 218,
-      82,
-      'bare',
-      planned ? null : 'reset',
-      23,
-    );
     if (planned) {
-      button('kitchen', label, 203, 666, 169, 82, 'secondary', null, 24);
+      button('kitchen', label, 48, 666, 322, 82, 'secondary', null, 24);
       logActions();
     } else {
       button('kitchen', 'Back to ' + label.toLowerCase(), 310, 665, 602, 82, 'primary', 'back', 28);
@@ -637,11 +655,20 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
   }
 
   function reset() {
-    title('Reset this demo?');
-    sub('This clears the demo profile and saved meals on this device.');
+    title('Restart demo?');
+    sub('Clears the demo profile, plan and logs in this browser.');
     art('balanced', 480, 419, 253);
     button('cancel', 'Cancel', 48, 666, 405, 82, 'secondary', 'back', 28);
-    button('confirm-reset', 'Reset demo', 473, 666, 439, 82, 'danger', 'reset', 28);
+    button('confirm-reset', 'Restart demo', 473, 666, 439, 82, 'danger', 'reset', 28);
+  }
+  function demoOptions() {
+    title('Demo options');
+    sub('Return keeps your profile, plan and log.');
+    if (pendingEdits(ui, ui.demoSource))
+      text('Returning discards your unsaved edits.', 48, 248, 25, 650, amber);
+    button('return-kitchen', 'Return to kitchen', 48, 400, 410, 82, 'primary', 'back', 28);
+    button('reset', 'Restart demo', 482, 400, 430, 82, 'secondary', 'reset', 28);
+    button('back', 'Cancel', 48, 666, 405, 82, 'secondary', 'back', 28);
   }
   const screens = {
     health,
@@ -656,8 +683,23 @@ export function drawPanel(ctx, ui, focus, shelfActive, _immersive, voice) {
     eating: review,
     today,
     reset,
+    'demo-options': demoOptions,
   };
   screens[screen]();
+  if (inset) {
+    ctx.restore();
+    for (const target of targets) {
+      const height = target.h * contentScale;
+      target.h = Math.max(64, height);
+      target.y = inset + target.y * contentScale - (target.h - height) / 2;
+    }
+  }
+  if (menuAvailable) {
+    const header = painter(ctx, focus, false);
+    header.button('demo-options', 'Demo options', 716, 0, 196, 64, 'secondary', null, 22);
+    targets.push(...header.targets);
+    copy.push(...header.copy);
+  }
   if (ui.warning) {
     box(29, 15, 405, 76, 19, '#583f1c');
     text(ui.warning, 232, 54, 22, 650, amber, 'center', 385);

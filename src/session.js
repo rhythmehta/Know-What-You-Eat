@@ -53,6 +53,7 @@ export function createSession() {
     syncStage: null,
     mealPage: 0,
     returnTo: 'scan',
+    kitchenLanding: false,
   };
   try {
     ui.data = read();
@@ -103,7 +104,11 @@ export function createSession() {
     show('today', 'Logged as eaten');
   }
   function back() {
-    if (ui.screen === 'micros') {
+    if (ui.screen === 'demo-options') {
+      ui.screen = ui.demoSource;
+    } else if (ui.screen === 'reset') {
+      ui.screen = ui.resetSource ?? 'demo-options';
+    } else if (ui.screen === 'micros') {
       // The detail panel is read-only. Keep the portion, confirmation and page.
       ui.screen = ui.microSource;
     } else if (ui.screen === 'health' && ui.data.goal) show('today');
@@ -175,6 +180,7 @@ export function createSession() {
           ui.screen = 'micros';
           break;
         case 'scan':
+          ui.kitchenLanding = false;
           clearScan();
           show('ingredients');
           break;
@@ -191,7 +197,8 @@ export function createSession() {
           show('ingredients');
           break;
         case 'cancel':
-          show(ui.screen === 'correct' ? 'ingredients' : 'today');
+          if (['demo-options', 'reset'].includes(ui.screen)) back();
+          else show(ui.screen === 'correct' ? 'ingredients' : 'today');
           break;
         case 'back':
           back();
@@ -219,7 +226,7 @@ export function createSession() {
           if (ui.screen !== 'review') break;
           const replacing = plannedMeal(ui.data);
           if (!ui.draft.id) ui.returnTo = 'scan';
-          write(savePlan(ui.data, ui.draft));
+          write(savePlan(ui.data, ui.draft, ui.draft.id ? ui.draft.plannedDate : localDay()));
           show('today', replacing ? 'Plan updated' : 'Added to today’s plan');
           break;
         }
@@ -228,17 +235,21 @@ export function createSession() {
         case 'log': {
           const inKitchen = ui.screen === 'scan';
           if (!inKitchen && (ui.screen !== 'today' || ui.mealPage !== 0)) break;
-          if (inKitchen && action === 'edit-plan') break;
           const plan = plannedMeal(ui.data);
           if (!plan) break;
           if (inKitchen) ui.returnTo = 'scan';
           // A quick log always uses the saved snapshot, even after a discarded edit.
           if (action === 'log') return recordMeal(plan.id);
-          if (action === 'adjust-log') ui.logSource = ui.screen;
+          if (action !== 'log') ui.logSource = ui.screen;
           ui.draft = { ...plan };
-          show(action === 'adjust-log' ? 'eating' : 'review');
+          show('eating');
           break;
         }
+        case 'save-changes':
+          if (ui.screen !== 'eating' || !ui.draft.greens.includes(ui.draft.green)) break;
+          write(savePlan(ui.data, ui.draft, ui.draft.plannedDate));
+          show('today', 'Plan updated');
+          break;
         case 'confirm':
           if (ui.screen === 'eating') recordMeal(ui.draft.id, ui.draft);
           break;
@@ -260,15 +271,48 @@ export function createSession() {
           ui.note = '';
           ui.mealPage--;
           break;
+        case 'demo-options':
+          if (
+            ![
+              'scan',
+              'ingredients',
+              'correct',
+              'dishes',
+              'recipe',
+              'review',
+              'eating',
+              'today',
+              'health',
+            ].includes(ui.screen)
+          )
+            break;
+          ui.demoSource = ui.screen;
+          ui.screen = 'demo-options';
+          break;
+        case 'return-kitchen':
+          if (ui.screen !== 'demo-options') break;
+          ui.draft = null;
+          ui.returnTo = 'scan';
+          clearScan();
+          ui.kitchenLanding = true;
+          show('scan');
+          break;
         case 'reset':
+          if (ui.screen !== 'demo-options') break;
+          ui.resetSource = ui.screen;
           show('reset');
+          break;
+        case 'cancel-reset':
+          if (ui.screen === 'reset') back();
           break;
         case 'confirm-reset':
           if (ui.screen !== 'reset') break;
           write(newState());
           clearScan();
           ui.returnTo = 'scan';
+          ui.kitchenLanding = false;
           ui.draft = null;
+          ui.demoSource = ui.resetSource = null;
           show('health');
           break;
       }
@@ -289,4 +333,11 @@ export function visibleMeals(data) {
   const plan = plannedMeal(data);
   const eaten = data.meals.filter((m) => m.status === 'eaten' && m.eatenDate === day).reverse();
   return plan ? [plan, ...eaten] : eaten;
+}
+
+export function pendingEdits(ui, screen = ui.screen) {
+  if (screen === 'review') return true;
+  if (screen !== 'eating') return false;
+  const plan = plannedMeal(ui.data);
+  return !!plan && (ui.draft.servings !== plan.servings || ui.draft.green !== plan.green);
 }

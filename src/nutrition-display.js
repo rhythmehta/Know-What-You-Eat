@@ -115,9 +115,8 @@ export function nutritionFrame(ui, detail, meal) {
       ? 'numbers'
       : 'glance';
   if (baseline) {
-    // Keep these two measures in the same order on every plate. Single
-    // nutrient requests deliberately clear the rest of the comparison.
-    const highlights = kind === 'glance' ? ['iron', 'calcium'].map(makeRow) : [];
+    // Micronutrients are available in the dedicated view.
+    const highlights = [];
     return { rows, mode, kind, highlights, copy: [...rows, ...highlights].map(previewCopy) };
   }
   const copy =
@@ -136,6 +135,19 @@ export function nutritionFrame(ui, detail, meal) {
             (r.reference ? ' · ' + r.reference + (day ? ' remaining' : ' daily target') : ''),
         );
   return { rows, mode, kind, copy };
+}
+
+export function dayCalorieLabel(data) {
+  const { consumed, partial } = totals(data);
+  const target = targetsFor(data).kcal;
+  return partial.includes('kcal')
+    ? 'Today · Partial intake · ' + amount(target, 'kcal') + ' target'
+    : 'Today · ' + amount(consumed.kcal, 'kcal') + ' of ' + amount(target, 'kcal');
+}
+
+export function mealCalorieLabel(meal, perServing = false) {
+  const { kcal } = estimate(meal.recipeId, meal.servings, meal.green).nutrients;
+  return amount(kcal, 'kcal') + (perServing ? ' per serving' : ' · This meal');
 }
 
 export function mealFor(ui) {

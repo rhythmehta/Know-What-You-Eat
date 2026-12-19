@@ -104,8 +104,9 @@ async function nutritionDetails(page, expected) {
     const description = page.locator('#description');
     if (name === 'dishes') {
       await expect(description).toContainText(/Protein \+\d+(?:\.\d+)? g/);
-      await expect(description).not.toContainText(/\d\s*kcal|Potassium/i);
-    } else await expect(description).not.toContainText(/\d\s*(kcal|g\b|mg\b)/i);
+      await expect(description).toContainText('510 kcal per serving');
+      await expect(description).not.toContainText(/Potassium/i);
+    } else await expect(description).not.toContainText(/\d\s*(g\b|mg\b)/i);
   };
   await collapsed();
   const initial = await state(page);
@@ -121,6 +122,9 @@ async function capture(page, name) {
   await page.mouse.move(0, 0);
   await page.waitForFunction(
     () => !document.querySelector('a-scene').components.cursor.intersectedEl,
+  );
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   await page.screenshot({ path: `test-results/${name}.png` });
 }
@@ -200,7 +204,7 @@ test('the ceramic nutrition rim opens the right dish without moving its place se
     await expect(panel(page)).not.toContainText(/Eaten today|\+ This serving/i);
     return dishes.map((dish) => dish.position);
   };
-  const overview = ['protein', 'carbs', 'fat', 'iron', 'calcium'];
+  const overview = ['protein', 'carbs', 'fat'];
   const positions = await plateView(overview);
   await capture(page, 'dishes');
   // Both portions begin at today's 84 g. Neither preview counts the other.
@@ -210,15 +214,7 @@ test('the ceramic nutrition rim opens the right dish without moving its place se
   await expect(panel(page)).toContainText(
     /Protein \+21 g.*84 g eaten.*105 g after.*120 g daily target/,
   );
-  for (const addition of [
-    'Carbs +55 g',
-    'Fat +18 g',
-    'Iron +3 mg',
-    'Calcium +200 mg',
-    'Carbs +79 g',
-    'Fat +10.5 g',
-    'Calcium +155 mg',
-  ]) {
+  for (const addition of ['Carbs +55 g', 'Fat +18 g', 'Carbs +79 g', 'Fat +10.5 g']) {
     await expect(panel(page)).toContainText(addition);
   }
   await select(page, 'micros', 'dishes');
@@ -486,9 +482,12 @@ test('cancel profile import and only reset saved data after confirmation', async
   await select(page, 'skip-health', 'scan');
   await select(page, 'today', 'today');
   await expect(page.locator(control('edit-goal'))).toHaveCount(0);
+  await select(page, 'demo-options', 'demo-options');
   await select(page, 'reset', 'reset');
-  await select(page, 'cancel', 'today');
+  await select(page, 'cancel', 'demo-options');
+  await select(page, 'back', 'today');
   expect(await state(page)).toMatchObject({ goal: 'balanced', healthConnected: false, meals: [] });
+  await select(page, 'demo-options', 'demo-options');
   await select(page, 'reset', 'reset');
   await select(page, 'confirm-reset', 'health');
   await page.reload();
@@ -505,10 +504,14 @@ test('reopen a plan, edit it in place and log the saved quantities unchanged', a
   await select(page, 'plan', 'review');
   await select(page, 'save', 'today');
   const [before] = (await state(page)).meals;
-  await select(page, 'edit-plan', 'review');
-  await select(page, 'swap', 'review');
-  await select(page, 'serving-0.5', 'review');
-  await select(page, 'save', 'today');
+  await select(page, 'adjust-log', 'eating');
+  await select(page, 'swap', 'eating');
+  await select(page, 'serving-0.5', 'eating');
+  await select(page, 'demo-options', 'demo-options');
+  await expect(panel(page)).toContainText(/discard.*unsaved edits/i);
+  await select(page, 'back', 'eating');
+  expect((await state(page)).meals).toEqual([before]);
+  await select(page, 'save-changes', 'today');
   const revised = await state(page);
   expect(revised.meals).toMatchObject([
     { id: before.id, status: 'planned', green: 'broccoli', servings: 0.5 },
@@ -528,6 +531,32 @@ test('reopen a plan, edit it in place and log the saved quantities unchanged', a
   await select(page, 'log', 'today');
   await expect(panel(page)).toContainText('Logged as eaten');
   expect(await state(page)).toEqual(first);
+});
+
+test('return to kitchen preserves a plan and restart reconnects or skips', async ({ page }) => {
+  await start(page);
+  await select(page, 'scan', 'ingredients');
+  await select(page, 'dishes', 'dishes');
+  await select(page, 'open-feta-bowl', 'recipe');
+  await select(page, 'plan', 'review');
+  await select(page, 'save', 'today');
+  const saved = await state(page);
+  await select(page, 'adjust-log', 'eating');
+  await select(page, 'serving-2', 'eating');
+  await select(page, 'demo-options', 'demo-options');
+  await capture(page, 'demo-options');
+  await select(page, 'return-kitchen', 'scan');
+  await expect(page.locator(control('scan'))).toHaveCount(1);
+  expect(await state(page)).toEqual(saved);
+  await select(page, 'today', 'today');
+  await select(page, 'demo-options', 'demo-options');
+  await select(page, 'reset', 'reset');
+  await capture(page, 'restart-confirm');
+  await expect(panel(page)).toContainText(/profile, plan and logs/i);
+  await select(page, 'confirm-reset', 'health');
+  expect(await state(page)).toBeNull();
+  await select(page, 'skip-health', 'scan');
+  expect((await state(page)).meals).toEqual([]);
 });
 
 test('one fullscreen control, no hidden hit targets and all controls fit after resize', async ({
@@ -593,9 +622,10 @@ test('one fullscreen control, no hidden hit targets and all controls fit after r
   await expect(page.locator(control('edit-0'))).toHaveCount(1);
   await select(page, 'dishes', 'dishes');
   await expect(panel(page)).toContainText('+14 g');
-  await expect(panel(page)).toContainText('+2.75 mg');
+  await expect(panel(page)).not.toContainText('+2.75 mg');
   await expect(panel(page)).not.toContainText(/Eaten today|\+ This serving/i);
   await select(page, 'micros', 'dishes');
+  await expect(panel(page)).toContainText('+2.75 mg');
   await expect(panel(page)).toContainText('+656 mg');
   await select(page, 'details', 'dishes');
   await expect(panel(page)).toContainText('+485 kcal');
@@ -657,6 +687,7 @@ test('one optional profile import personalizes the kitchen and preserves meals a
   await connectProfile(page, 'health');
   await select(page, 'back', 'today');
   expect(await state(page)).toMatchObject({ healthConnected: true, meals: saved });
+  await select(page, 'demo-options', 'demo-options');
   await select(page, 'reset', 'reset');
   await select(page, 'confirm-reset', 'health');
   expect(await state(page)).toBeNull();

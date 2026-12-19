@@ -1,7 +1,6 @@
 // Keep refusals, ambiguous answers and unknown words in the vocabulary. The
 // dialogue must receive "do not save plan" intact, never just "save plan".
-const grammar = JSON.stringify(
-  `[unk]|yes|no|no thanks|not|don't|do not|and|or|please|never|not yet
+const phrases = `[unk]|yes|no|no thanks|not|don't|do not|and|or|please|never|not yet
   do not save plan|don't save plan|do not confirm log|don't confirm log|do not log|don't log|do not log it|don't log it|do not undo|don't undo
   cancel|go back|back|repeat|repeat that|say that again|stop|stop listening|stop voice|turn off voice|done|that's all
   show captions|hide captions|turn on captions|turn off captions|captions on|captions off
@@ -26,10 +25,28 @@ const grammar = JSON.stringify(
   one point five|i had|i ate|i want|i'd like|with|swap for|edit portion|change servings|change greens
   adjust|adjust first|adjust meal|adjust it|adjust my meal|adjust portion|adjust log|make a change|change portion
   i had half|i ate half|half with spinach|half with broccoli|i had half with spinach|i had half with broccoli
-  save plan|save the plan|log as eaten|log as planned|log it|log it as planned|log my meal|log this meal|confirm log|confirm and log|confirm the log
+  save plan|save the plan|save changes|log as eaten|log as planned|log it|log it as planned|log my meal|log this meal|confirm log|confirm and log|confirm the log
   view micros|micronutrients|show micronutrients|edit plan|health app|health profile|my profile|profile|later|kitchen
-  undo log|earlier meal|newer meal|come back later`.split(/\s*\|\s*|\n\s*/),
+  undo log|earlier meal|newer meal|come back later|demo options|return to kitchen|restart demo`.split(
+  /\s*\|\s*|\n\s*/,
 );
+
+// Keep the recognizer and the whole-answer parser in sync. Include refusals
+// and unknown speech so a negation is never reduced to a valid command.
+const amounts = ['half', 'one', 'one and a half', 'two'];
+const prefixes = ['', 'i had ', 'i ate ', "i'd like ", 'i want ', 'make it '];
+for (const amount of amounts) {
+  for (const prefix of prefixes) {
+    for (const suffix of ['', ' serving', ' servings', ' portion', ' portions']) {
+      phrases.push(prefix + amount + suffix);
+    }
+  }
+}
+for (const side of ['left', 'right']) {
+  phrases.push('the one on the ' + side, 'the ' + side + ' one', 'the ' + side + ' dish');
+}
+export const speechGrammar = [...new Set(phrases.map((phrase) => phrase.trim()).filter(Boolean))];
+const grammar = JSON.stringify(speechGrammar);
 
 // Batch mono samples into ~100 ms messages. The processor has no speaker
 // output, so the wearer's voice is never played back into the headset.

@@ -18,7 +18,7 @@ import {
   totals,
   undoLog,
 } from '../src/model.js';
-import { createSession } from '../src/session.js';
+import { createSession, pendingEdits } from '../src/session.js';
 import { profileSummary } from '../src/health.js';
 
 const bowl = { recipeId: 'tofu-bowl', servings: 1, green: 'spinach' };
@@ -27,6 +27,54 @@ const day = '2026-12-14';
 const tomorrow = '2026-12-15';
 const greensAndRice = ['rice', 'spinach', 'broccoli'];
 const tofuFoods = [...greensAndRice, 'tofu'];
+
+test('adjust, save, log and undo preserve the right snapshot and intake', (t) => {
+  mockStorage(t);
+  const saved = savePlan({ ...newState(), goal: 'balanced' }, { ...bowl, greens: ['spinach'] });
+  localStorage.setItem('kwye.v1', JSON.stringify(saved));
+  const { ui, dispatch } = createSession();
+  ['today', 'adjust-log', 'serving-1.5'].forEach(dispatch);
+  assert.equal(pendingEdits(ui), true);
+  assert.deepEqual(createSession().ui.data, saved);
+  ['demo-options', 'back', 'back'].forEach(dispatch);
+  assert.equal(ui.screen, 'today');
+  assert.deepEqual(createSession().ui.data, saved, 'cancel writes nothing');
+
+  ['adjust-log', 'serving-1.5', 'save-changes'].forEach(dispatch);
+  const revised = structuredClone(ui.data);
+  assert.equal(revised.meals[0].servings, 1.5);
+  assert.equal(revised.meals[0].id, saved.meals[0].id);
+  assert.deepEqual(totals(revised).consumed, SEED);
+  ['adjust-log', 'swap', 'serving-0.5', 'save-changes'].forEach(dispatch);
+  assert.equal(ui.screen, 'eating');
+  assert.deepEqual(ui.data, revised, 'unavailable greens cannot be saved to the plan');
+  ['confirm', 'confirm'].forEach(dispatch);
+  assert.equal(ui.data.meals.length, 1);
+  assert.equal(totals(ui.data).consumed.kcal, SEED.kcal + 262);
+  dispatch('undo-log');
+  assert.deepEqual(ui.data, revised);
+  assert.deepEqual(createSession().ui.data, revised);
+});
+
+test('demo navigation preserves saved data and restart requires confirmation', (t) => {
+  mockStorage(t);
+  const saved = savePlan({ ...newState(), goal: 'balanced' }, bowl);
+  localStorage.setItem('kwye.v1', JSON.stringify(saved));
+  const { ui, dispatch } = createSession();
+  ['today', 'adjust-log', 'serving-2', 'demo-options', 'reset', 'cancel', 'back'].forEach(dispatch);
+  assert.equal(ui.screen, 'eating');
+  assert.equal(ui.draft.servings, 2);
+  ['demo-options', 'return-kitchen'].forEach(dispatch);
+  assert.equal(ui.screen, 'scan');
+  assert.equal(ui.kitchenLanding, true);
+  assert.equal(ui.draft, null);
+  assert.deepEqual(createSession().ui.data, saved);
+  ['demo-options', 'reset', 'confirm-reset'].forEach(dispatch);
+  assert.equal(ui.screen, 'health');
+  assert.equal(localStorage.getItem('kwye.v1'), null);
+  dispatch('skip-health');
+  assert.equal(ui.screen, 'scan');
+});
 
 // Exercise the real save/reload boundary without a browser or disk storage.
 function mockStorage(t) {
@@ -154,7 +202,7 @@ test('skipping gives balanced suggestions, then connecting in Today reranks the 
   assert.equal(ui.options[0].id, 'tofu-rice');
   ['open-tofu-rice', 'plan', 'save', 'kitchen'].forEach(dispatch);
   assert.equal(ui.screen, 'scan');
-  ['today', 'reset', 'confirm-reset', 'sync-next'].forEach(dispatch);
+  ['today', 'demo-options', 'reset', 'confirm-reset', 'sync-next'].forEach(dispatch);
   assert.equal(ui.screen, 'health');
   assert.deepEqual(ui.data, newState());
   assert.equal(localStorage.getItem('kwye.v1'), null);
@@ -263,7 +311,9 @@ test('a removed green stays out of plan edits, but intake is editable and revers
   assert.deepEqual(plan.greens, ['broccoli']);
   const { ui, dispatch } = createSession();
   ['today', 'edit-plan', 'swap'].forEach(dispatch);
-  assert.equal(ui.draft.green, 'broccoli');
+  assert.equal(ui.draft.green, 'spinach');
+  dispatch('save-changes');
+  assert.deepEqual(ui.data, saved, 'an unavailable green cannot be saved to the plan');
   ['back', 'kitchen', 'adjust-log', 'back'].forEach(dispatch);
   assert.equal(ui.screen, 'scan');
   dispatch('adjust-log');

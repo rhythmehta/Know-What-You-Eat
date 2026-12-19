@@ -46,15 +46,15 @@ Start with a fresh browser session. Aim a controller at **Start voice** and pres
 | Say one reply at a time                                                  | Check in the headset                                                                            |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | “Connect demo app”                                                       | The phone loads Maya’s sample profile. Her 35-minute ride and 24 g of remaining protein appear. |
-| “Scan ingredients” → “Tofu” → “See dishes”                               | The skillet is on the left and the bowl on the right. Each rim shows five bars.                 |
-| “Show micros”                                                            | Six bars appear on each plate. Iron and calcium stay in place.                                  |
+| “Scan ingredients” → “Tofu” → “See dishes”                               | The skillet is on the left and the bowl on the right. Check calories and macros on each rim.   |
+| “Show micros”                                                            | Six micronutrients appear on each plate without moving the dishes.                             |
 | “Compare protein”                                                        | The skillet adds 21 g and the bowl adds 32 g. Both start from 84 g.                             |
 | “Right” → “Plan this meal” → “One and a half” → “Broccoli” → “Save plan” | The saved bowl has 1½ servings with broccoli. Daily intake stays unchanged.                     |
 | “Log as eaten” → “Undo log”                                              | The meal counts once without another portion question. Undo restores the saved plan.            |
 
-![A skillet and a bowl with three macro bars and two micronutrient bars on each rim.](docs/voice-dishes.png)
+![A bowl and a skillet with calories and three macro bars on each rim.](docs/quest-feedback/dishes.png)
 
-**Between tests**, say “Stop listening” or select the orb again. On a shared headset, use **Today → Reset demo → Reset demo** only when you want to erase this demo’s saved profile and meals on that browser and address. To keep them, use a fresh private window for the next run.
+**Between tests**, say “Stop listening” or select the orb again. Use **Demo options → Return to kitchen** to keep saved data. Use **Demo options → Restart demo → Restart demo** to clear this browser’s demo profile, plan and logs.
 
 **When finished**, leave immersive mode using the headset’s system controls. Close the tab and press **Ctrl+C** in the terminal if you started a local server.
 
@@ -128,7 +128,7 @@ git push -u origin main
 
 ### Publish a playable link
 
-This optional route lets someone open the demo on Quest 3S without running a computer. The included [Pages workflow](.github/workflows/pages.yml) runs only when manually requested. Uploading the folder or attaching a release does not launch it.
+This route lets someone open the demo on Quest 3S without running a computer. The included [Pages workflow](.github/workflows/pages.yml) runs only when manually requested. For the Quest feedback revision, complete the [physical wearer check](docs/verification.md#physical-quest-3s-study) and address observed friction before publishing.
 
 1. Publish the extracted source first. Check that the repository supports Pages and Actions. **Treat the demo URL as public**, even for a private repository. Review [GitHub’s Pages visibility guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) before enabling it.
 2. In the repository, select **Settings → Pages → Build and deployment → Source → GitHub Actions**.
@@ -149,18 +149,18 @@ For a desktop walkthrough, open the **Local** URL in a WebGL 2 browser and use t
 
 ## Try it by voice
 
-Select the **Start voice** orb once and allow microphone access when prompted. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. Say **Help** for examples. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
+Select the **Start voice** orb once and allow microphone access when prompted. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. The current question appears by default and examples stay visible while listening. Say **Help** for more guidance. After two unrecognized replies, use the controls or choose **Retry voice**. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
 
-While choosing a dish, read the five bars on each plate from left to right. The **muted section** shows today’s sample intake plus meals logged today. The **bright section** shows what one serving would add. Protein, carbs and fat use grams. Iron and calcium use milligrams. Say **“Help”** to hear how the bars work.
+While choosing a dish, read calories per serving and the protein, carbs and fat on each rim. The shared **Today** line uses the active profile and logged intake. The muted section of a bar shows intake so far and the bright section shows the serving’s addition. Say **“Help”** for examples.
 
-**“Show micros”** leaves iron and calcium in place and switches the upper part of each rim to vitamin C, zinc, magnesium and potassium. Ask for one nutrient, such as **“Compare calcium”**, to see its projected total and daily target. The plates stay in place and you can say **“Left”** or **“Right”** at any point in the comparison.
+**“Show micros”** displays iron, calcium, vitamin C, zinc, magnesium and potassium. Ask for one nutrient, such as **“Compare calcium”**, to see its projected total and daily target. The plates stay in place and you can say **“Left”** or **“Right”** at any point in the comparison.
 
 Compare the same nutrient across plates. Both start from the same amount and use the same scale. The track ends at the daily target unless either option would go past it. Then a white tick marks the target and both tracks extend to fit. A dashed track means the total is incomplete. Only logging changes the sunrise on **Today**. Choosing or saving a dish leaves intake unchanged.
 
 | Say                                         | What changes                                                                                                                                                       |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | “Compare protein” or “Which has more iron?” | [One arc per plate](docs/voice-protein.png) shows the addition and the resulting total against the daily target. The guide reads the additions from left to right. |
-| “Show captions” or “Hide captions”          | [Read the current question](docs/voice-captions.png) or clear it. If speech output is unavailable, the question appears automatically.                             |
+| “Show captions” or “Hide captions”          | Toggle the question. Examples remain visible while listening. If speech output is unavailable, the question appears automatically.                               |
 | “Show details”                              | See [calories and macros](docs/voice-details.png) for the current portion, or daily totals on Today.                                                               |
 | “Show micros”                               | Compare [six micronutrients](docs/voice-micros.png) side by side. Say “Compare iron” to focus on one or “Hide micros” to close.                                    |
 | “Show recipe”                               | After choosing a dish, see the [ingredients and steps](docs/voice-steps.png) for the selected portion.                                                             |
@@ -187,7 +187,7 @@ When the [planned dish](docs/voice-planned.png) is in front of you, say **“Log
 | Keep the plan for later | “Later” leaves your intake unchanged.                                                                     |
 | Change just the serving | “I had half a serving” keeps the saved greens. Listen to the revised meal, then say “Confirm log”.        |
 | Change just the greens  | “I had spinach” keeps the serving. Say “Confirm log” after the readback.                                  |
-| Change both             | “I had half with spinach” → “Confirm log”. You can also say “Adjust first” and describe what changed.     |
+| Change both             | “I had half with spinach” → “Confirm log”. You can also say “Adjust meal” and describe what changed.      |
 | Fix an accidental log   | “Undo log” on Today restores the original plan immediately. You can then change it or leave it for later. |
 
 Use short English answers. **Bowl** and **skillet** work even when ranking changes which dish is on the left. Portions can be half, one, one and a half or two servings. Say **Repeat** to hear a question again. **Go back** closes open details first, then lets you revise a choice. Check the readback when changing a meal because speech recognition can make mistakes. The stop control works even during preparation or speech. Retry voice or use the controls if permission or playback fails.
@@ -197,11 +197,11 @@ Microphone input is decoded in a local worker with the [Vosk small English model
 ## Try the journey with controls
 
 1. On the [welcome screen](docs/health.png), choose **Skip for now** to try the default meal suggestions. To try Maya’s personalized suggestions instead, choose **Connect demo app**. The kitchen opens automatically either way.
-2. Select the [fridge](docs/scan.png) or **Scan ingredients**. Look at the white blocks on the lower shelf. Select that tray or the matching **Feta?** card and [choose Tofu](docs/correct.png). **See dishes** now offers a [bowl and a skillet](docs/dishes.png). **Details** shows calories and macros. [**Micros**](docs/dish-micros.png) puts all six micronutrient bars on the plates. Select either dish directly.
+2. Select the [fridge](docs/scan.png) or **Scan ingredients**. Look at the white blocks on the lower shelf. Select that tray or the matching **Feta?** card and [choose Tofu](docs/correct.png). **See dishes** offers a [bowl and a skillet](docs/quest-feedback/dishes.png) with calories and macros on each rim. **Details** expands the estimates. [**Micros**](docs/quest-feedback/micros.png) shows all six micronutrients. Select either dish directly.
 3. Open [Tofu rice bowl](docs/recipe.png) and choose **Plan this meal**. Try changing the portion or swapping spinach for broccoli. The [3D preview](docs/review.png) responds to each change. **Back** discards the draft. **Save plan** keeps one editable meal and leaves daily intake unchanged.
 4. Reload. Select **Log as eaten** on [your saved meal](docs/resume.png) or in **Today**. The [checkmark on the dish](docs/quick-log.png) confirms it counted. If you saved 1½ servings with broccoli, **Today → Details** shows 2,246 kcal including the sample intake.
-5. To correct today's latest log, select **Undo log** once to [restore the plan](docs/undo.png). Choose **Adjust first** and [change only what you ate differently](docs/eating.png). For example, choose half a serving and swap broccoli for spinach. **Confirm and log** brings the total to 1,715 kcal. **Back** discards your edits. Undo is available while there is no other outstanding plan.
-6. **Today** also lets you manage the health connection, revise a plan, browse earlier meals and reset the demo. Return to your ingredients or dishes without losing corrections. Reset requires confirmation and only removes this prototype’s saved key.
+5. To correct today's latest log, select **Undo log** to [restore the plan](docs/undo.png). Choose **Adjust meal** and [change what you ate differently](docs/quest-feedback/adjust.png). **Save changes** updates the plan without changing intake. **Confirm & log** records the edited meal. **Back** discards the draft. A green absent from the original plan can be logged as eaten but cannot be saved to that plan. Undo is available while there is no other outstanding plan.
+6. **Today** lets you manage the health connection and browse earlier meals. Use [**Demo options → Return to kitchen**](docs/quest-feedback/demo-options.png) to return to the fridge while keeping saved data. [**Restart demo**](docs/quest-feedback/restart-confirm.png) requires confirmation and clears this prototype’s saved data in the browser.
 
 ## Health app and micronutrients
 
@@ -241,7 +241,7 @@ npm test
 ```
 
 - `npm run test:unit` covers the model, meal state, spoken answers, timing, cancellation and permission handling.
-- `KWYE_VOICE_WAV=1 npm test` on macOS adds a 23-turn test that feeds synthetic speech through the real audio worklet, worker and decoder. This uses the Samantha voice, `say` and `afconvert`. No physical microphone or speaker is used.
+- `KWYE_VOICE_WAV=1 npm test` on macOS adds a 25-turn test that feeds synthetic speech through the real audio worklet, worker and decoder. This uses the Samantha voice, `say` and `afconvert`. No physical microphone or speaker is used.
 - `npm run test:ui` runs the Chromium desktop and emulated WebXR checks. Screenshots go to `test-results/`.
 - `npx playwright test tests/xr.spec.js` runs just the stereo Quest 3 emulation. The emulator is injected by Playwright and is absent from the shipped app.
 

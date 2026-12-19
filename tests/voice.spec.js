@@ -13,9 +13,11 @@ const script = [
   ['see dishes', 'ingredients'],
   ['show micros', 'dishes', 'start', 'dishes'],
   ['compare protein', 'dishes', 'start', 'micros', 'micros'],
-  ['right', 'dishes', 'compare-protein', 'protein'],
+  ['the one on the right', 'dishes', 'compare-protein', 'protein'],
   ['plan this meal', 'recipe', 'start', 'recipe'],
-  ['one and a half', 'review', 'start', 'portion'],
+  ['no', 'review', 'start'],
+  ['no', 'review', 'start'],
+  ["I'd like one and a half portions", 'review', 'start', 'portion'],
   ['show details', 'review', 'green', 'greens'],
   ['hide details', 'review', 'green', 'details', 'nutrition'],
   ['broccoli', 'review', 'green'],
@@ -25,7 +27,7 @@ const script = [
   ['log as eaten', 'today', 'later'],
   ['undo log', 'today', 'start', 'quick-log'],
   ['adjust meal', 'today'],
-  ['half', 'eating', 'start', 'eating'],
+  ['make it half', 'eating', 'start', 'eating'],
   ['spinach', 'eating', 'confirm'],
   ['do not confirm log', 'eating', 'confirm', 'log'],
   ['confirm log', 'eating', 'confirm'],
@@ -120,6 +122,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   await expect(page.locator('a-scene')).toHaveAttribute('data-screen', 'health');
   expect(await page.evaluate(() => window.turns.length)).toBe(0);
   await page.locator('#actions [data-action="voice"]').press('Enter');
+  let misses = 0;
   for (const [answer, screen, step = 'start', capture, detail = 'none'] of script) {
     await test.step(`Hear ${screen} / ${step} and answer “${answer}”`, async () => {
       await page.waitForFunction(
@@ -201,11 +204,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         expect(state.settings.find((dish) => dish.name === 'right-setting')?.recipeId).toBe(
           'tofu-bowl',
         );
-        const keys = comparing
-          ? ['protein']
-          : detail === 'micros'
-            ? micros
-            : [...macros, 'iron', 'calcium'];
+        const keys = comparing ? ['protein'] : detail === 'micros' ? micros : macros;
         for (const dish of state.settings)
           expect(dish.rings, dish.name).toEqual({ keys, servings: 1 });
         for (const name of [
@@ -232,19 +231,22 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
           expect(state.description).not.toMatch(/Carbs \+|Fat \+|Calcium \+/);
         } else {
           if (detail !== 'micros') expect(state.description).toContain('Fat +10.5 g');
-          expect(state.description).toContain('Iron +3 mg');
-          expect(state.description).toContain('Calcium +200 mg');
+          if (detail === 'micros') {
+            expect(state.description).toContain('Iron +3 mg');
+            expect(state.description).toContain('Calcium +200 mg');
+          } else expect(state.description).toContain('kcal per serving');
         }
       }
       if (screen === 'review' || screen === 'eating') {
-        expect(state.targets).toEqual(['voice']);
-        expect(state.buttons).toEqual(['voice']);
-        await expect(page.locator('#actions button')).toHaveText('Stop voice');
+        expect([...state.targets].sort()).toEqual(['demo-options', 'voice']);
+        expect([...state.buttons].sort()).toEqual(['demo-options', 'voice']);
+        await expect(page.locator('#actions button')).toHaveText(['Demo options', 'Stop voice']);
         if (detail === 'nutrition') {
           expect(state.description).toMatch(/765\s*kcal/i);
           expect(state.description).toMatch(/48\s*g\b/i);
         } else {
-          expect(state.description).not.toMatch(/\d\s*(kcal|mg|g|calories|grams)\b/i);
+          expect(state.description).toMatch(/\d\s*kcal/i);
+          expect(state.description).not.toMatch(/\d\s*(mg|g|grams)\b/i);
           expect(state.settings).toHaveLength(1);
           const [dish] = state.settings;
           expect(dish.servings).toBeGreaterThan(0);
@@ -258,8 +260,8 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         if (screen === 'eating') {
           // Changing the portion keeps the saved greens. A second correction
           // is optional, and each change goes directly to the new readback.
-          const servings = answer === 'half' ? 1.5 : 0.5;
-          const green = answer === 'half' || answer === 'spinach' ? 'broccoli' : 'spinach';
+          const servings = answer === 'make it half' ? 1.5 : 0.5;
+          const green = answer === 'make it half' || answer === 'spinach' ? 'broccoli' : 'spinach';
           expect(state.settings).toEqual([
             expect.objectContaining({ recipeId: 'tofu-bowl', servings, green }),
           ]);
@@ -280,6 +282,12 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         await page.screenshot({ path: 'test-results/voice-' + capture + '.png' });
       }
       await page.evaluate(() => window.playAnswer());
+      if (answer === 'no' && ++misses === 2) {
+        await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'paused');
+        const retry = page.locator('#actions [data-action="voice"]');
+        await expect(retry).toHaveText('Retry voice');
+        await retry.press('Enter');
+      }
     });
   }
   await page.waitForFunction(

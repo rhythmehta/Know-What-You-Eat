@@ -77,7 +77,7 @@ function plannedPrompt(ui, meal) {
       )
     : prompt(
         `${lead} Log as eaten, adjust, or come back later?`,
-        'Log as eaten · Adjust meal · Edit plan · Later',
+        'Log as eaten · Adjust meal · Later',
       );
 }
 
@@ -86,10 +86,14 @@ function mealPrompt(ui, step) {
   if (ui.screen === 'eating') {
     return step === 'confirm'
       ? prompt(
-          `You had ${portion(draft)}. Confirm log or make a change?`,
-          'Confirm log · Adjust meal · Cancel',
+          `Selected ${portion(draft)}. ${hasSavedGreen(draft) ? 'Save changes, confirm and log, or adjust?' : 'This green was unavailable in the original plan. Confirm and log or adjust?'}`,
+          (hasSavedGreen(draft) ? 'Save changes · ' : '') +
+            'Confirm and log · Adjust meal · Cancel',
         )
-      : prompt('What changed?', 'Half a serving · Spinach · Half with spinach · Cancel');
+      : prompt(
+          'How many servings or which greens would you like?',
+          'Half · One · One and a half · Two · Spinach · Broccoli · Cancel',
+        );
   }
   if (step === 'confirm') {
     const warning = plannedMeal(data) && !draft.id ? 'This replaces your current plan. ' : '';
@@ -101,6 +105,7 @@ function mealPrompt(ui, step) {
   if (step === 'green') return prompt('Spinach or broccoli?', 'Spinach · Broccoli');
   return prompt('How many servings would you like?', 'Half · One · One and a half · Two');
 }
+const hasSavedGreen = (draft) => draft.greens.includes(draft.green);
 
 export function promptFor(ui, step = 'start', detail = 'none') {
   const { data } = ui;
@@ -127,7 +132,7 @@ export function promptFor(ui, step = 'start', detail = 'none') {
       // The import is automatic. No microphone turn or question during setup.
       return prompt('', '');
     case 'scan':
-      if (plan) return plannedPrompt(ui, plan);
+      if (plan && !ui.kitchenLanding) return plannedPrompt(ui, plan);
       if (data.healthConnected && ui.note && detail === 'none')
         return prompt(profileIntro(data) + 'Scan the fridge?', 'Scan ingredients · Today');
       return prompt('Scan the fridge or check today?', 'Scan ingredients · Today');
@@ -205,8 +210,13 @@ export function promptFor(ui, step = 'start', detail = 'none') {
     }
     case 'micros':
       return prompt('Ready to go back or stop listening?', 'Go back · Stop listening');
+    case 'demo-options':
+      return prompt(
+        'Return to the kitchen or restart the demo?',
+        'Return to kitchen · Restart demo · Cancel',
+      );
     case 'reset':
-      return prompt('Reset needs a button press. Would you like to cancel?', 'Cancel');
+      return prompt('Restart demo using the button, or cancel?', 'Cancel');
   }
 }
 
@@ -218,6 +228,7 @@ function normalize(input) {
     .trim()
     .replace(/[’']/g, '')
     .replace(/½/g, ' 1/2')
+    .replace(/&/g, 'and')
     .replace(/,|(?<=[a-z])-(?=[a-z])/g, ' ')
     .replace(/[.!?]+$/, '')
     .replace(/\s+/g, ' ')
@@ -227,7 +238,7 @@ function normalize(input) {
 
 function portionAnswer(answer) {
   const amount = answer
-    .replace(/^(?:i ate|i had|ill have|id like|make it) /, '')
+    .replace(/^(?:i ate|i had|ill have|id like|i want|make it) /, '')
     .replace(/ (?:servings?|portions?)$/, '');
   if (/^(?:half|half a|one half|0\.5|1\/2|zero point five)$/.test(amount)) return 0.5;
   if (/^(?:1|one|a single|single)$/.test(amount)) return 1;
@@ -237,7 +248,7 @@ function portionAnswer(answer) {
 }
 
 const adjustRequest = (answer) =>
-  ['adjust', 'adjust it', 'adjust first', 'make a change'].includes(answer) ||
+  ['adjust', 'adjust it', 'adjust first', 'edit plan', 'make a change'].includes(answer) ||
   /^adjust (?:the |my )?(?:meal|log|portion)$/.test(answer) ||
   /^(?:edit|change) (?:portion|servings|greens?)$/.test(answer);
 
@@ -278,6 +289,8 @@ function mealAnswer(ui, step, answer) {
   if (ui.screen === 'eating') {
     if (answer === 'back') return act('back');
     if (step === 'confirm' && /^confirm (?:(?:and|the) )?log$/.test(answer)) return act('confirm');
+    if (step === 'confirm' && answer === 'save changes' && hasSavedGreen(ui.draft))
+      return act('save-changes');
     if (adjustRequest(answer)) return { step: 'start' };
     return correction(ui.draft, answer);
   }
@@ -339,10 +352,9 @@ function ingredientAnswer(ui, step, answer) {
 function selectDish(options, answer) {
   if (answer === 'edit ingredients') return act('edit-ingredients');
   if (!options.length) return null;
-  const choice = answer.replace(
-    /^(?:i want |id like |ill take |show me |open |choose )?(?:the )?/,
-    '',
-  );
+  const choice = answer
+    .replace(/^(?:i want |id like |ill take |show me |open |choose )?(?:the )?/, '')
+    .replace(/^one on the (left|right)$/, '$1');
   if (options.length === 1 && ['recipe', 'only one'].includes(choice))
     return act('open-' + options[0].id);
   const side = choice.replace(/^(?:option|number|dish) /, '');
@@ -365,7 +377,7 @@ function todayAnswer(ui, answer) {
   if (['back', 'kitchen', destination(ui)].includes(answer)) return act('kitchen');
   if (['health app', 'health profile', 'my profile', 'profile'].includes(answer))
     return act('health');
-  if (answer === 'edit plan' && meal?.status === 'planned') return act('edit-plan');
+  if (answer === 'edit plan' && meal?.status === 'planned') return act('adjust-log');
   if (answer === 'undo log' && canUndo(ui.data, meal)) return act('undo-log');
   if (answer === 'earlier meal' && ui.mealPage + 1 < meals.length) return act('older');
   if (answer === 'newer meal' && ui.mealPage > 0) return act('newer');
@@ -426,6 +438,27 @@ export function interpret(ui, step = 'start', transcript) {
     return { captions: false };
   if (answer === 'go back') answer = 'back';
   const { screen, data } = ui;
+  if (
+    answer === 'demo options' &&
+    [
+      'scan',
+      'ingredients',
+      'correct',
+      'dishes',
+      'recipe',
+      'review',
+      'eating',
+      'today',
+      'health',
+    ].includes(screen)
+  )
+    return act('demo-options');
+  if (screen === 'demo-options') {
+    if (answer === 'return to kitchen') return act('return-kitchen');
+    if (answer === 'restart demo') return act('reset');
+    if (['cancel', 'back'].includes(answer)) return act('back');
+    return null;
+  }
   const detail = detailAnswer(ui, answer);
   if (detail) return detail;
   if (
@@ -433,7 +466,7 @@ export function interpret(ui, step = 'start', transcript) {
     ['scan', 'ingredients', 'dishes'].includes(screen)
   )
     return act('today');
-  if (screen === 'scan' || (screen === 'today' && ui.mealPage === 0)) {
+  if ((screen === 'scan' && !ui.kitchenLanding) || (screen === 'today' && ui.mealPage === 0)) {
     const plan = plannedMeal(data);
     const intent = plan && logAnswer(plan, answer);
     if (intent) return intent;
@@ -471,11 +504,14 @@ export function interpret(ui, step = 'start', transcript) {
     }
     case 'scan':
       if (
-        !plannedMeal(data) &&
+        (!plannedMeal(data) || ui.kitchenLanding) &&
         ['yes', 'sure', 'go ahead', 'yes scan', 'lets scan'].includes(answer)
       )
         return act('scan');
-      if (!plannedMeal(data) && ['no', 'no thanks', 'not now'].includes(answer))
+      if (
+        (!plannedMeal(data) || ui.kitchenLanding) &&
+        ['no', 'no thanks', 'not now'].includes(answer)
+      )
         return act('today');
       return /^scan(?: again| (?:the |my )?(?:fridge|ingredients))?$/.test(answer)
         ? act('scan')

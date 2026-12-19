@@ -3,11 +3,17 @@ import { createDish, createIsland } from './serving.js';
 import { createGreens } from './greens.js';
 import { createPlateRings } from './plate-rings.js';
 import { createVoiceOrb } from './voice-orb.js';
-import { canShowNutrition, drawNutrition, nutritionFrame } from './nutrition-display.js';
+import {
+  canShowNutrition,
+  dayCalorieLabel,
+  drawNutrition,
+  mealCalorieLabel,
+  nutritionFrame,
+} from './nutrition-display.js';
 import { createProps } from './props.js';
 import { healthCopy, profileSummary } from './health.js';
 import { canUndo, estimate, getRecipe, localDay, plannedMeal } from './model.js';
-import { servingLabel, servingsText, titleCase, visibleMeals } from './session.js';
+import { pendingEdits, servingLabel, servingsText, titleCase, visibleMeals } from './session.js';
 
 // Lay out objects in metres in the kitchen. The design grid describes angles
 // at the starting pose only. No object follows the viewer after entry.
@@ -146,7 +152,7 @@ export function mountSpace(T, scene) {
     const landscape = immersive || ratio >= 1.3;
     const compare = screen === 'dishes' && ui.options.length > 0;
     const entries = screen === 'today' ? visibleMeals(data) : [];
-    const savedPlan = screen === 'scan' ? plannedMeal(data) : null;
+    const savedPlan = screen === 'scan' && !ui.kitchenLanding ? plannedMeal(data) : null;
     const currentMeal = savedPlan ?? entries[ui.mealPage];
     const editing = screen === 'review' || screen === 'eating';
     const cooking = compare || editing || screen === 'recipe';
@@ -156,7 +162,9 @@ export function mountSpace(T, scene) {
         (cooking ||
           screen === 'today' ||
           !!currentMeal ||
-          ['sync', 'health', 'scan', 'ingredients', 'correct'].includes(screen)));
+          ['sync', 'health', 'scan', 'ingredients', 'correct', 'demo-options', 'reset'].includes(
+            screen,
+          )));
     const targets = [],
       copy = [];
     let heading = '',
@@ -179,6 +187,9 @@ export function mountSpace(T, scene) {
       screen,
       ui.note,
       ui.syncStage,
+      ui.demoSource,
+      ui.resetSource,
+      ui.kitchenLanding,
       ui.foods,
       ui.checked,
       ui.editing,
@@ -334,7 +345,11 @@ export function mountSpace(T, scene) {
           : 'Retry voice';
       // Aim is deliberately wider than the sphere. The action never changes
       // its position between speaking and listening, even during a lookup.
-      voiceTarget = { action: 'voice', label: guided ? 'Stop voice' : 'Start voice', pose: p };
+      voiceTarget = {
+        action: 'voice',
+        label: guided ? 'Stop voice' : voice.phase === 'idle' ? 'Start voice' : 'Retry voice',
+        pose: p,
+      };
       const showTables = detail === 'nutrition' || (detail === 'micros' && !onPlateMicros);
       const crowded = showTables && (cooking || screen === 'today' || savedPlan);
       const stateLine = guided && over && !expanded ? state + '  ·  Stop' : state;
@@ -352,10 +367,7 @@ export function mountSpace(T, scene) {
         (voice.showCaptions || !!voice.error || detail === 'help') && !(voice.error && expanded);
       const caption = guided ? (captions ? reading : '') : spatial && !expanded ? title : '';
       const bottom =
-        guided &&
-        !voice.error &&
-        detail !== 'help' &&
-        (crowded || detail === 'recipe' || expanded || screen === 'health' || welcome);
+        guided && !voice.error && detail !== 'help' && (crowded || detail === 'recipe' || expanded);
       const auxiliary =
         !guided && (editing || screen === 'recipe' || screen === 'today' || savedPlan);
       const fridgeEdit = !guided && spatial && ['ingredients', 'correct'].includes(screen);
@@ -374,6 +386,20 @@ export function mountSpace(T, scene) {
           caption.length > 80 ? 20 : 25,
           bottom ? 0.86 : 1.37,
         );
+      }
+      if (guided && voice.phase === 'listening') {
+        lettering(
+          'examples',
+          'Say · ' + voice.hint,
+          0,
+          bottom ? 701 : 245,
+          760,
+          17,
+          bottom ? 0.86 : 1.37,
+          lime,
+          650,
+        );
+        copy.push(voice.hint);
       }
       if (
         note &&
@@ -489,7 +515,11 @@ export function mountSpace(T, scene) {
       const title = history ? name : checking ? serving : name;
       rim.update({
         title,
-        sub: reason,
+        sub:
+          history && Number.isFinite(meal.nutrients?.kcal)
+            ? reason + ' · ' + count(meal.nutrients.kcal) + ' kcal'
+            : reason,
+        calories: history ? undefined : mealCalorieLabel(meal, selectable),
         rows: history ? [] : frame.rows,
         micros: frame.highlights,
         selected: history && meal.status === 'eaten',
@@ -498,8 +528,11 @@ export function mountSpace(T, scene) {
       });
       dish.object.position.y = rim.top;
       copy.push(name);
-      if (history) copy.push(reason);
-      else if (selectable) {
+      if (!history) copy.push(mealCalorieLabel(meal, selectable));
+      if (history) {
+        copy.push(reason);
+        if (Number.isFinite(meal.nutrients?.kcal)) copy.push(count(meal.nutrients.kcal) + ' kcal');
+      } else if (selectable) {
         // The optional calorie breakdown already describes the macros.
         copy.push(...(table ? frame.copy.slice(frame.rows.length) : frame.copy));
       } else copy.push('Share of daily targets', ...frame.copy);
@@ -530,6 +563,19 @@ export function mountSpace(T, scene) {
     function comparison() {
       board();
       question('Which dish would you like to try?');
+      const daily = dayCalorieLabel(data);
+      lettering(
+        'comparison-day',
+        daily,
+        0,
+        guided && voice.phase === 'listening' ? 281 : 232,
+        600,
+        19,
+        1.36,
+        lime,
+        650,
+      );
+      copy.push(daily);
       copy.push('Demo estimates per serving');
       ui.options.forEach((recipe, i) =>
         plate(
@@ -597,8 +643,8 @@ export function mountSpace(T, scene) {
       props.sunrise.rotation.y = rest.object.rotation.y;
       const daily = nutritionFrame(ui, detail);
       const rows = daily.kind === 'numbers' ? nutritionFrame(ui, 'none').rows : daily.rows;
-      rest.update({ title: 'Today · Incl. sample intake', rows });
-      copy.push('Today · Includes sample intake', ...daily.copy);
+      rest.update({ title: 'Today · Incl. sample intake', rows, calories: dayCalorieLabel(data) });
+      copy.push(dayCalorieLabel(data), 'Today · Includes sample intake', ...daily.copy);
       if (daily.kind === 'numbers')
         nutrition('day-summary', (dx ? Math.sign(dx) : 1) * 240, 272, 'Today', {
           frame: daily,
@@ -615,16 +661,7 @@ export function mountSpace(T, scene) {
         return;
       }
       const undoable = canUndo(data, meal);
-      if (planned || undoable)
-        button(
-          planned ? 'edit-plan' : 'undo-log',
-          planned ? 'Edit plan' : 'Undo log',
-          -x,
-          249,
-          164,
-          'ghost',
-          planned ? 'edit' : 'reset',
-        );
+      if (undoable) button('undo-log', 'Undo log', -x, 249, 164, 'ghost', 'reset');
       button('micros', 'Micros', x + 80, expanded ? 337 : 249, 148, 'ghost', null);
       // Bring the paging row forward so its lower edge clears the countertop.
       if (ui.mealPage > 0)
@@ -646,18 +683,6 @@ export function mountSpace(T, scene) {
         80,
       );
       button(
-        'reset',
-        'Reset demo',
-        planned ? -176 : -93,
-        641,
-        planned ? 145 : 186,
-        'ghost',
-        null,
-        false,
-        0.91,
-        80,
-      );
-      button(
         'kitchen',
         back,
         planned ? -14 : 221,
@@ -673,7 +698,7 @@ export function mountSpace(T, scene) {
     }
 
     function logActions() {
-      button('adjust-log', 'Adjust first', 154, 641, 148, 'ghost', null, false, 0.91, 80);
+      button('adjust-log', 'Adjust meal', 154, 641, 174, 'ghost', null, false, 0.91, 80);
       button('log', 'Log as eaten', 342, 641, 200, 'primary', 'check', false, 0.91, 80);
     }
 
@@ -827,10 +852,60 @@ export function mountSpace(T, scene) {
           );
           targets.push({ action: 'swap', label: 'Swap for ' + alt, pose: body });
         }
-        footer(
-          eating ? 'confirm' : 'save',
-          eating ? 'Confirm and log' : plan ? 'Update plan' : 'Save plan',
+        if (eating) {
+          button('back', 'Back', -352, 646, 130, 'ghost', null, false, 0.91, 80);
+          showDetails(-202, 646, 154, 0.91, 80);
+          button('micros', 'Micros', -54, 646, 132, 'ghost', null, false, 0.91, 80);
+          if (draft.greens.includes(draft.green))
+            button('save-changes', 'Save changes', 107, 646, 173, 'ghost', null, false, 0.91, 80);
+          else
+            lettering(
+              'unsavable',
+              'Green unavailable in original plan · Can log as eaten',
+              x,
+              570,
+              390,
+              16,
+              1.31,
+              amber,
+            );
+          button('confirm', 'Confirm & log', 310, 646, 220, 'primary', null, false, 0.91, 80);
+        } else footer('save', plan ? 'Update plan' : 'Save plan');
+      }
+    }
+
+    function demoMenu() {
+      board();
+      if (screen === 'reset') {
+        question('Restart demo?');
+        lettering(
+          'menu-note',
+          'Clears the demo profile, plan and logs in this browser.',
+          0,
+          330,
+          740,
+          23,
         );
+        copy.push('Clears the demo profile, plan and logs in this browser.');
+        button('cancel', 'Cancel', -163, 555, 260, 'ghost', 'back', false, 0.91, 80);
+        button('confirm-reset', 'Restart demo', 163, 555, 292, 'primary', 'reset', false, 0.91, 80);
+      } else {
+        question('Demo options');
+        const warning = pendingEdits(ui, ui.demoSource)
+          ? ' Returning to the kitchen discards your unsaved edits.'
+          : '';
+        lettering(
+          'menu-note',
+          'Return keeps your profile, plan and log.' + warning,
+          0,
+          315,
+          740,
+          22,
+        );
+        copy.push('Return keeps your profile, plan and log.' + warning);
+        button('return-kitchen', 'Return to kitchen', -205, 470, 340, 'primary', 'back');
+        button('reset', 'Restart demo', 177, 470, 285, 'ghost', 'reset');
+        button('back', 'Cancel', 0, 580, 210, 'ghost', null, false, 0.91, 80);
       }
     }
 
@@ -1049,7 +1124,8 @@ export function mountSpace(T, scene) {
     for (const prop of Object.values(props)) prop.visible = false;
     for (const { dish } of settings) dish.object.visible = false;
     if (spatial) {
-      if (compare) comparison();
+      if (['demo-options', 'reset'].includes(screen)) demoMenu();
+      else if (compare) comparison();
       else if (screen === 'today' || savedPlan) today();
       else if (screen === 'dishes') question('No matches yet');
       else if (editing || screen === 'recipe') prepare();
@@ -1060,6 +1136,22 @@ export function mountSpace(T, scene) {
         screen === 'today' ? 'What would you like to do next?' : 'Know What You Eat',
         'Start voice for guided questions',
       );
+    if (
+      spatial &&
+      data.goal &&
+      [
+        'scan',
+        'ingredients',
+        'correct',
+        'dishes',
+        'recipe',
+        'review',
+        'eating',
+        'today',
+        'health',
+      ].includes(screen)
+    )
+      button('demo-options', 'Demo options', 301, 50, 190, 'ghost', null, false, 1.38, 58);
     shade.visible = island.visible;
     if (island.visible) {
       const shadows = island.getObjectByName('kitchen-shadow').geometry;
