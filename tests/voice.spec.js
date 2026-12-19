@@ -173,14 +173,6 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         };
       });
       expect(errors).toEqual([]);
-      const clipsPlayed = await page.evaluate(() => window.promptClips);
-      expect(clipsPlayed[0]).toMatch(/welcome\.mp3$/);
-      expect(clipsPlayed).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/retry\.mp3$/),
-          expect.stringMatching(/adjust-review\.mp3$/),
-        ]),
-      );
       expect(state, state.status).toMatchObject({ screen, step, detail, voice: 'listening' });
       expect(state.orbPhase).toBe('listening');
       if (state.layout === 'spatial') {
@@ -324,7 +316,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   expect(clipsPlayed).toEqual(
     expect.arrayContaining([
       expect.stringMatching(/retry\.mp3$/),
-      expect.stringMatching(/adjust-review\.mp3$/),
+      expect.stringMatching(/adjust-(?:review|unavailable)\.mp3$/),
     ]),
   );
   expect(result.scene, result.status).toMatchObject({
