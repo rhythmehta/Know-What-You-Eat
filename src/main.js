@@ -124,9 +124,14 @@ function dismissDetail() {
 }
 function askAgain(prefix = '') {
   if (ui.screen === 'sync') return;
-  const { question, hint, optional } = promptFor(ui, voice.step, voice.detail);
+  const { question, hint, optional, clip } = promptFor(ui, voice.step, voice.detail);
   const reply = prefix || spokenDetail(ui, voice.detail, hint);
-  speech.ask([reply, question].filter(Boolean).join(' '), { optional });
+  const leadClip = {
+    'Captions on.': 'captions-on',
+    'Captions off.': 'captions-off',
+    'I didn’t catch that.': 'retry',
+  }[prefix];
+  speech.ask([reply, question].filter(Boolean).join(' '), { optional, clip, leadClip });
 }
 const speech = createSpeech({
   onChange(next) {
@@ -406,8 +411,8 @@ function choose(action, event) {
     if (voice.active) speech.stop();
     else {
       dismissDetail();
-      const { question, optional } = promptFor(ui, voice.step);
-      speech.start(question, { optional });
+      const { question, optional, clip } = promptFor(ui, voice.step);
+      speech.start(question, { optional, clip });
     }
     return;
   }

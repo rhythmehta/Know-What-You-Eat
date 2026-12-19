@@ -9,24 +9,26 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
   const Recognition =
     Local ?? (env !== globalThis && (env.SpeechRecognition || env.webkitSpeechRecognition));
   const supported = typeof Recognition === 'function';
-  const synth = env.speechSynthesis;
+  const player = typeof env.Audio === 'function' ? new env.Audio() : null;
+  const clipUrl = (clip) => (import.meta.env?.BASE_URL ?? './') + 'voice/prompts/' + clip + '.mp3';
   const timers = env.setTimeout ? env : globalThis;
   const hidden = () => env.document?.hidden || env.document?.visibilityState === 'hidden';
   let active = false;
   let audioUnavailable = false;
   let disposed = false;
-  let utterance, mic, deadline, waitForSilence;
+  let mic, deadline;
   let turn = 0;
 
   function cancelTurn() {
-    // Both cancel() and abort() can emit an error or end event immediately.
-    // Invalidate the callbacks before releasing either resource.
+    // Invalidate callbacks before releasing either resource.
     turn++;
     timers.clearTimeout(deadline);
-    timers.clearTimeout(waitForSilence);
-    if (utterance) synth.cancel();
+    if (player) {
+      player.onended = player.onerror = null;
+      player.pause();
+    }
     if (mic) mic.abort();
-    utterance = mic = null;
+    mic = null;
   }
 
   function finish(phase, message) {
@@ -60,13 +62,13 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
     }
   }
 
-  function ask(question, { optional = false } = {}) {
+  function ask(question, { optional = false, clip, leadClip } = {}) {
     if (!active || disposed) return;
     if (hidden()) return pause();
     if (!question?.trim()) return stop();
     cancelTurn();
     const id = turn;
-    audioUnavailable = !synth?.speak || !synth.cancel || !env.SpeechSynthesisUtterance;
+    audioUnavailable = !player || !clip;
     const timeout = () => {
       if (turn === id) failed('timeout');
     };
@@ -81,11 +83,6 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
     function listen() {
       if (turn !== id) return;
       if (hidden()) return pause();
-      // Some engines still report playback for a moment after onend.
-      if (synth?.speaking) {
-        waitForSilence = timers.setTimeout(listen, 80);
-        return;
-      }
       timers.clearTimeout(deadline);
       deadline = timers.setTimeout(timeout, 30000);
       try {
@@ -127,41 +124,50 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
       }
     }
 
-    function speak() {
+    function prepareInput() {
       if (turn !== id) return;
       if (hidden()) return pause();
-      timers.clearTimeout(deadline);
-      // Missing audio output still leaves the caption and microphone usable.
-      deadline = timers.setTimeout(timeout, 20000);
-      if (audioUnavailable) return listen();
-      function spoken(failed = false) {
-        if (turn !== id || !utterance) return;
-        audioUnavailable = failed;
-        utterance = null;
-        listen();
-      }
-      try {
-        utterance = new env.SpeechSynthesisUtterance(question);
-        utterance.lang = 'en-US';
-        utterance.onend = () => spoken();
-        utterance.onerror = () => spoken(true);
-        synth.speak(utterance);
-      } catch {
-        if (turn !== id || mic) return;
-        audioUnavailable = true;
-        utterance = null;
-        return listen();
-      }
-      if (turn === id && utterance) onChange({ active, phase: 'speaking', message: question });
+      if (!Local || Local.ready) return listen();
+      deadline = timers.setTimeout(timeout, 90000);
+      onChange({ active, phase: 'loading', message: 'Loading voice on this device…' });
+      if (turn !== id) return;
+      Local.prepare().then(listen, () => {
+        if (turn === id) failed('network');
+      });
     }
 
-    if (!Local || Local.ready) return speak();
-    deadline = timers.setTimeout(timeout, 90000);
-    onChange({ active, phase: 'loading', message: 'Loading voice on this device…' });
-    if (turn !== id) return;
-    Local.prepare().then(speak, () => {
-      if (turn === id) failed('network');
-    });
+    const clips = [leadClip, clip].filter(Boolean);
+    function playClip(index) {
+      if (turn !== id) return;
+      if (hidden()) return pause();
+      if (!player || index === clips.length) return prepareInput();
+      let finished = false;
+      function complete(failed = false) {
+        if (finished || turn !== id) return;
+        finished = true;
+        timers.clearTimeout(deadline);
+        player.onended = player.onerror = null;
+        if (failed) {
+          player.pause();
+          audioUnavailable = true;
+        }
+        playClip(index + 1);
+      }
+      player.onended = () => complete();
+      player.onerror = () => complete(true);
+      deadline = timers.setTimeout(() => complete(true), 10000);
+      onChange({ active, phase: 'speaking', message: question });
+      if (turn !== id) return;
+      try {
+        player.src = clipUrl(clips[index]);
+        player.play()?.catch(() => complete(true));
+      } catch {
+        complete(true);
+      }
+    }
+
+    // Start the first clip in the Start voice gesture, before model loading.
+    playClip(0);
   }
 
   function start(question, options) {

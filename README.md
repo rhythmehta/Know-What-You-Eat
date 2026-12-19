@@ -159,7 +159,7 @@ Compare the same nutrient across plates. Both start from the same amount and use
 
 | Say                                         | What changes                                                                                                                                                       |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| “Compare protein” or “Which has more iron?” | [One arc per plate](docs/voice-protein.png) shows the addition and the resulting total against the daily target. The guide reads the additions from left to right. |
+| “Compare protein” or “Which has more iron?” | [One arc per plate](docs/voice-protein.png) shows the addition and the resulting total against the daily target. The guide tells you where to compare the values. |
 | “Show captions” or “Hide captions”          | Toggle the question. Examples remain visible while listening. If speech output is unavailable, the question appears automatically.                               |
 | “Show details”                              | See [calories and macros](docs/voice-details.png) for the current portion, or daily totals on Today.                                                               |
 | “Show micros”                               | Compare [six micronutrients](docs/voice-micros.png) side by side. Say “Compare iron” to focus on one or “Hide micros” to close.                                    |
@@ -192,7 +192,7 @@ When the [planned dish](docs/voice-planned.png) is in front of you, say **“Log
 
 Use short English answers. **Bowl** and **skillet** work even when ranking changes which dish is on the left. Portions can be half, one, one and a half or two servings. Say **Repeat** to hear a question again. **Go back** closes open details first, then lets you revise a choice. Check the readback when changing a meal because speech recognition can make mistakes. The stop control works even during preparation or speech. Retry voice or use the controls if permission or playback fails.
 
-Microphone input is decoded in a local worker with the [Vosk small English model](https://alphacephei.com/vosk/models). The browser may cache the model. The app does not save audio or transcripts. The device's speech synthesis service handles prompt text. A health app connection is simulated separately. The app works with the microphone off.
+Microphone input is decoded in a local worker with the [Vosk small English model](https://alphacephei.com/vosk/models). The browser may cache the model. The app does not save audio or transcripts. The app plays [bundled ElevenLabs recordings](docs/recorded-prompts.md). It shows live nutrition figures and meal quantities on screen. If a clip cannot play, the captions and microphone still work. A health app connection is simulated separately. The controller and keyboard flows work with the microphone off.
 
 ## Try the journey with controls
 

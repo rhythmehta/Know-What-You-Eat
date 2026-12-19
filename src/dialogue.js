@@ -9,7 +9,8 @@ import {
 } from './model.js';
 import { slots, titleCase, visibleMeals } from './session.js';
 
-const prompt = (question, hint, comparison = null) => ({
+const prompt = (clip, question, hint, comparison = null) => ({
+  clip,
   question,
   hint,
   comparison,
@@ -52,6 +53,7 @@ function comparePrompt(options, key) {
   const nutrient = key === 'kcal' ? '' : ' of ' + label;
   const [left, right] = options.map(vessel);
   return prompt(
+    'compare',
     `The ${left} has ${amounts[0]} ${unit}${nutrient}. The ${right} has ${amounts[1]}. Left or right?`,
     'Left · Right · Compare calories · Edit ingredients',
     amounts.map(
@@ -72,10 +74,12 @@ function plannedPrompt(ui, meal) {
       : `You planned ${portion(meal)}.`;
   return ui.screen === 'scan'
     ? prompt(
+        'planned-kitchen',
         `${lead} Log as eaten, adjust, or scan again?`,
         'Log as eaten · Adjust meal · Scan again',
       )
     : prompt(
+        'planned-today',
         `${lead} Log as eaten, adjust, or come back later?`,
         'Log as eaten · Adjust meal · Later',
       );
@@ -86,11 +90,13 @@ function mealPrompt(ui, step) {
   if (ui.screen === 'eating') {
     return step === 'confirm'
       ? prompt(
+          hasSavedGreen(draft) ? 'adjust-review' : 'adjust-unavailable',
           `Selected ${portion(draft)}. ${hasSavedGreen(draft) ? 'Save changes, confirm and log, or adjust?' : 'This green was unavailable in the original plan. Confirm and log or adjust?'}`,
           (hasSavedGreen(draft) ? 'Save changes · ' : '') +
             'Confirm and log · Adjust meal · Cancel',
         )
       : prompt(
+          'adjust',
           'How many servings or which greens would you like?',
           'Half · One · One and a half · Two · Spinach · Broccoli · Cancel',
         );
@@ -98,12 +104,17 @@ function mealPrompt(ui, step) {
   if (step === 'confirm') {
     const warning = plannedMeal(data) && !draft.id ? 'This replaces your current plan. ' : '';
     return prompt(
+      warning ? 'replace-plan' : 'plan-review',
       `${warning}You chose ${portion(draft)}. Save plan or go back?`,
       'Save plan · Go back',
     );
   }
-  if (step === 'green') return prompt('Spinach or broccoli?', 'Spinach · Broccoli');
-  return prompt('How many servings would you like?', 'Half · One · One and a half · Two');
+  if (step === 'green') return prompt('greens', 'Spinach or broccoli?', 'Spinach · Broccoli');
+  return prompt(
+    'servings',
+    'How many servings would you like?',
+    'Half · One · One and a half · Two',
+  );
 }
 const hasSavedGreen = (draft) => draft.greens.includes(draft.green);
 
@@ -112,7 +123,7 @@ export function promptFor(ui, step = 'start', detail = 'none') {
   const plan = plannedMeal(data);
   if (step === 'later' && plan && detail === 'none') {
     return {
-      ...prompt('Your meal is saved for later.', 'Log as eaten · Adjust meal · Done'),
+      ...prompt('later', 'Your meal is saved for later.', 'Log as eaten · Adjust meal · Done'),
       optional: true,
     };
   }
@@ -120,49 +131,67 @@ export function promptFor(ui, step = 'start', detail = 'none') {
     case 'health':
       if (data.healthConnected)
         return prompt(
+          'health',
           `I’m using ${HEALTH_PROFILE.name}’s sample profile. Go back or disconnect?`,
           'Go back · Disconnect · Show targets',
         );
       return prompt(
+        detail === 'none' ? 'welcome' : 'connect',
         (detail === 'none' ? 'I can use sample goals and activity to suggest meals. ' : '') +
           'Connect the demo health app or skip?',
         'Connect · Skip · Show targets',
       );
     case 'sync':
       // The import is automatic. No microphone turn or question during setup.
-      return prompt('', '');
+      return prompt(null, '', '');
     case 'scan':
       if (plan && !ui.kitchenLanding) return plannedPrompt(ui, plan);
       if (data.healthConnected && ui.note && detail === 'none')
-        return prompt(profileIntro(data) + 'Scan the fridge?', 'Scan ingredients · Today');
-      return prompt('Scan the fridge or check today?', 'Scan ingredients · Today');
+        return prompt(
+          'connected',
+          profileIntro(data) + 'Scan the fridge?',
+          'Scan ingredients · Today',
+        );
+      return prompt('fridge', 'Scan the fridge or check today?', 'Scan ingredients · Today');
     case 'ingredients':
       if (step === 'edit')
         return prompt(
+          'edit-ingredient',
           'Which item, rice, spinach, broccoli, or cubes?',
           'Rice · Spinach · Broccoli · Cubes',
         );
       if (!ui.checked)
-        return prompt('Are those white cubes tofu, feta, or neither?', 'Tofu · Feta · Missing');
+        return prompt(
+          'cubes',
+          'Are those white cubes tofu, feta, or neither?',
+          'Tofu · Feta · Missing',
+        );
       return prompt(
+        'ingredients',
         `${ui.note ? ui.note + '. ' : ''}See dishes or edit ingredients?`,
         'See dishes · Edit rice',
       );
     case 'correct': {
       if (ui.editing === 0)
-        return prompt('What belongs here, tofu, feta, or neither?', 'Tofu · Feta · Missing');
+        return prompt(
+          'correct-cubes',
+          'What belongs here, tofu, feta, or neither?',
+          'Tofu · Feta · Missing',
+        );
       const food = slots[ui.editing];
-      return prompt(`Do you have ${food}?`, 'Yes · No · Cancel');
+      return prompt(food, `Do you have ${food}?`, 'Yes · No · Cancel');
     }
     case 'dishes': {
       const [left, right] = ui.options;
       if (!left)
         return prompt(
+          'no-matches',
           'No matches yet. Edit ingredients or check today?',
           'Edit ingredients · Today',
         );
       if (!right)
         return prompt(
+          'one-dish',
           `${left.name} matches. Open recipe or edit ingredients?`,
           'Open recipe · Edit ingredients',
         );
@@ -174,14 +203,20 @@ export function promptFor(ui, step = 'start', detail = 'none') {
           ? `The ${vessel(left)} is ${left.highlight.toLowerCase()}. `
           : '';
       return prompt(
+        'dishes',
         (detail === 'none' ? fit : '') + `${titleCase(vessel(left))} or ${vessel(right)}?`,
         'Left · Right · Compare protein · Edit ingredients',
       );
     }
     case 'recipe':
       if (detail === 'recipe')
-        return prompt('Plan this meal or back to dishes?', 'Plan this meal · Back to dishes');
+        return prompt(
+          'recipe-open',
+          'Plan this meal or back to dishes?',
+          'Plan this meal · Back to dishes',
+        );
       return prompt(
+        'recipe',
         `${ui.recipe.name}. Show recipe, plan this meal, or go back?`,
         'Show recipe · Plan this meal · Go back',
       );
@@ -192,10 +227,15 @@ export function promptFor(ui, step = 'start', detail = 'none') {
       const meal = visibleMeals(data)[ui.mealPage];
       if (meal?.status === 'planned') return plannedPrompt(ui, meal);
       if (detail !== 'none' && detail !== 'help')
-        return prompt('Hide details or go back to the kitchen?', 'Kitchen · Hide details');
+        return prompt(
+          'today-detail',
+          'Hide details or go back to the kitchen?',
+          'Kitchen · Hide details',
+        );
       if (detail === 'none' && ui.note === 'Logged as eaten' && canUndo(data, meal))
         return {
           ...prompt(
+            'logged-optional',
             `${dish(meal)} logged. Say “Undo log” to restore your plan.`,
             'Undo log · Show totals · Done',
           ),
@@ -203,20 +243,26 @@ export function promptFor(ui, step = 'start', detail = 'none') {
         };
       if (canUndo(data, meal))
         return prompt(
+          'logged',
           `${dish(meal)} logged. Show totals, undo log, or go back?`,
           'Show totals · Undo log · Go back',
         );
-      return prompt('Show totals, view micros, or go back?', 'Show totals · View micros · Go back');
+      return prompt(
+        'today',
+        'Show totals, view micros, or go back?',
+        'Show totals · View micros · Go back',
+      );
     }
     case 'micros':
-      return prompt('Ready to go back or stop listening?', 'Go back · Stop listening');
+      return prompt('micros', 'Ready to go back or stop listening?', 'Go back · Stop listening');
     case 'demo-options':
       return prompt(
+        'demo',
         'Return to the kitchen or restart the demo?',
         'Return to kitchen · Restart demo · Cancel',
       );
     case 'reset':
-      return prompt('Restart demo using the button, or cancel?', 'Cancel');
+      return prompt('restart', 'Restart demo using the button, or cancel?', 'Cancel');
   }
 }
 

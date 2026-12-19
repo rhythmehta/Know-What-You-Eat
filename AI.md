@@ -1,5 +1,9 @@
 # AI use record
 
+## Recorded voice prompts
+
+Codex used ElevenLabs V4 through the ElevenLabs connector to record the dialogue in the Sarah voice. See the [recording script and clip inventory](docs/recorded-prompts.md). Playback uses bundled MP3s.
+
 ## Quest feedback revision · 19 December 2026
 
 Codex implemented the user-approved voice guidance, calorie display, meal adjustment and demo navigation changes. It updated the tests, walkthrough and interaction review and captured the new screens from the running app. Automated speech used synthetic audio. A physical first-time-wearer study remains pending and is recorded in [verification](docs/verification.md).

@@ -74,27 +74,30 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   await page.addInitScript((clips) => {
     const turns = [];
     window.turns = turns;
-    // Keep prompt output silent. Only the inputs and output device are
-    // simulated. The app, worklet, model, recognizer and dialogue are real.
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: {
-        speaking: false,
-        speak(prompt) {
-          this.speaking = true;
-          queueMicrotask(() => {
-            this.speaking = false;
-            prompt.onend();
-          });
-        },
-        cancel() {
-          this.speaking = false;
-        },
-      },
-    });
+    // Play the real bundled audio quickly and silently during automation.
+    const NativeAudio = window.Audio;
+    window.promptClips = [];
+    let promptAudio;
+    window.Audio = class extends NativeAudio {
+      play() {
+        this.muted = true;
+        this.playbackRate = 4;
+        promptAudio = this;
+        this.addEventListener(
+          'ended',
+          () => {
+            window.promptClips.push(this.currentSrc);
+          },
+          { capture: true, once: true },
+        );
+        return super.play();
+      }
+    };
     let audio;
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       value: async () => {
-        if (speechSynthesis.speaking) throw new Error('Listening during prompt');
+        if (promptAudio && !promptAudio.ended && !promptAudio.paused)
+          throw new Error('Listening during prompt');
         if (document.querySelector('a-scene').dataset.screen === 'sync')
           throw new Error('Listening during profile import');
         const clip = clips[turns.length];
@@ -170,6 +173,14 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         };
       });
       expect(errors).toEqual([]);
+      const clipsPlayed = await page.evaluate(() => window.promptClips);
+      expect(clipsPlayed[0]).toMatch(/welcome\.mp3$/);
+      expect(clipsPlayed).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/retry\.mp3$/),
+          expect.stringMatching(/adjust-review\.mp3$/),
+        ]),
+      );
       expect(state, state.status).toMatchObject({ screen, step, detail, voice: 'listening' });
       expect(state.orbPhase).toBe('listening');
       if (state.layout === 'spatial') {
@@ -308,6 +319,14 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
     saved: JSON.parse(localStorage.getItem('kwye.v1')),
   }));
   expect(errors).toEqual([]);
+  const clipsPlayed = await page.evaluate(() => window.promptClips);
+  expect(clipsPlayed[0]).toMatch(/welcome\.mp3$/);
+  expect(clipsPlayed).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/retry\.mp3$/),
+      expect.stringMatching(/adjust-review\.mp3$/),
+    ]),
+  );
   expect(result.scene, result.status).toMatchObject({
     voice: 'idle',
     detail: 'none',

@@ -6,7 +6,7 @@ The current design addresses feedback from the demo. Earlier screenshots and the
 
 The question appears by default beside the voice orb. While listening, a short line shows acceptable replies. The serving question names all four supported sizes. “I'd like one and a half portions”, “make it half” and “the one on the left” are accepted in the relevant step. The recognizer and dialogue share a limited vocabulary. Whole-answer matching keeps negations and mixed requests from committing a meal.
 
-After one unrecognized reply the question stays active and examples reappear. A second miss stops voice and returns the wearer to the controls with **Retry voice**. Captions can be toggled. Examples remain visible during listening, including when prompt audio is muted. This supports recognition and recovery when the headset produces no audible question.
+After one unrecognized reply the question stays active and examples reappear. A second miss stops voice and returns the wearer to the controls with **Retry voice**. Captions can be toggled. Examples remain visible during listening, including when prompt audio is muted. The [bundled voice recordings](recorded-prompts.md) start on the wearer’s gesture and play before the microphone opens. Captions support recovery when playback is unavailable.
 
 [Voice prompt](quest-feedback/voice-prompt.png)
 
@@ -22,7 +22,7 @@ The same nutrient scale on both plates supports comparison. The muted segment re
 
 **Log as eaten** records the saved meal in one action. **Adjust meal** opens a single draft with the saved serving and greens. **Save changes** updates the plan only. **Confirm & log** records the edited meal once. A green absent from the original plan can be recorded as eaten, and the draft explains why it cannot be saved to that plan. **Back** discards the draft. **Undo log** restores the original saved portion and greens when no newer plan would be overwritten.
 
-The explicit distinction between saving and logging gives the wearer control over the effect of an action. A readback precedes a spoken confirmation.
+The explicit distinction between saving and logging gives the wearer control over the effect of an action. A visual readback precedes a spoken confirmation. The recorded voice asks the wearer to review the current serving and greens.
 
 [Meal adjustment](quest-feedback/adjust.png)
 
