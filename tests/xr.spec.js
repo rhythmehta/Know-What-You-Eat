@@ -106,6 +106,8 @@ test('Quest 3 emulation · log a saved meal with one trigger press', async ({ pa
   await expect(scene).toHaveAttribute('data-screen', 'health');
   await expect(page.locator('#panel .interactive[data-action^="goal-"]')).toHaveCount(0);
   expect(await state()).toBeNull();
+  await expect(scene).toHaveAttribute('data-voice', 'ready');
+  await press('left', 'stop-voice');
   await press('right', 'connect-health');
   await expect(scene).toHaveAttribute('data-screen', 'scan', { timeout: 12_000 });
   expect(await state()).toMatchObject({ goal: 'strength', healthConnected: true, meals: [] });

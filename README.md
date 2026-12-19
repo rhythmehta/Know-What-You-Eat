@@ -41,7 +41,7 @@ See [Meta’s headset testing guide](https://developers.meta.com/vr/documentatio
 
 ## Quest 3S test
 
-Start with a fresh browser session. Aim a controller at **Start voice** and press the trigger once. Allow microphone access if prompted. The first use loads a 39.2 MiB English model. Wait for **Listening** and the waveform before each reply. If voice is unavailable, follow the [controller walkthrough](#try-the-journey-with-controls).
+Start with a fresh browser session. Aim at **Enable voice** and press the trigger once, or choose **Stop voice** to use the controllers. Allow microphone access if prompted. The first use loads a 39.2 MiB English model. Wait for **Listening** and the waveform before each reply. If voice is unavailable, follow the [controller walkthrough](#try-the-journey-with-controls).
 
 | Say one reply at a time                                                  | Check in the headset                                                                            |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -149,7 +149,7 @@ For a desktop walkthrough, open the **Local** URL in a WebGL 2 browser and use t
 
 ## Try it by voice
 
-Select the **Start voice** orb once and allow microphone access when prompted. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. The current question appears by default and examples stay visible while listening. Say **Help** for more guidance. After two unrecognized replies, use the controls or choose **Retry voice**. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
+Choose **Enable voice** on startup and allow microphone access when prompted. If access is blocked, allow it in browser settings and choose **Retry microphone**, or choose **Stop voice** to continue with the controls. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. The current question appears by default and examples stay visible while listening. Say **Help** for more guidance. After two unrecognized replies, use the controls or choose **Retry voice**. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
 
 While choosing a dish, read calories per serving and the protein, carbs and fat on each rim. The shared **Today** line uses the active profile and logged intake. The muted section of a bar shows intake so far and the bright section shows the serving’s addition. Say **“Help”** for examples.
 
@@ -196,7 +196,7 @@ Microphone input is decoded in a local worker with the [Vosk small English model
 
 ## Try the journey with controls
 
-1. On the [welcome screen](docs/health.png), choose **Skip for now** to try the default meal suggestions. To try Maya’s personalized suggestions instead, choose **Connect demo app**. The kitchen opens automatically either way.
+1. Select **Stop voice** on startup. On the [welcome screen](docs/health.png), choose **Skip for now** to try the default meal suggestions. To try Maya’s personalized suggestions instead, choose **Connect demo app**. The kitchen opens automatically either way.
 2. Select the [fridge](docs/scan.png) or **Scan ingredients**. Look at the white blocks on the lower shelf. Select that tray or the matching **Feta?** card and [choose Tofu](docs/correct.png). **See dishes** offers a [bowl and a skillet](docs/quest-feedback/dishes.png) with calories and macros on each rim. **Details** expands the estimates. [**Micros**](docs/quest-feedback/micros.png) shows all six micronutrients. Select either dish directly.
 3. Open [Tofu rice bowl](docs/recipe.png) and choose **Plan this meal**. Try changing the portion or swapping spinach for broccoli. The [3D preview](docs/review.png) responds to each change. **Back** discards the draft. **Save plan** keeps one editable meal and leaves daily intake unchanged.
 4. Reload. Select **Log as eaten** on [your saved meal](docs/resume.png) or in **Today**. The [checkmark on the dish](docs/quick-log.png) confirms it counted. If you saved 1½ servings with broccoli, **Today → Details** shows 2,246 kcal including the sample intake.

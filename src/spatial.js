@@ -156,7 +156,9 @@ export function mountSpace(T, scene) {
     const currentMeal = savedPlan ?? entries[ui.mealPage];
     const editing = screen === 'review' || screen === 'eating';
     const cooking = compare || editing || screen === 'recipe';
+    const voiceChoice = ['ready', 'permission'].includes(voice.phase);
     const spatial =
+      voiceChoice ||
       (voice.active && screen !== 'micros' && screen !== 'reset') ||
       (landscape &&
         (cooking ||
@@ -174,7 +176,7 @@ export function mountSpace(T, scene) {
     const welcome = screen === 'scan' && data.healthConnected && !!ui.note && !savedPlan;
     importStage = syncing ? ui.syncStage : null;
     props.phone.userData.progress(importStage, motion.matches);
-    orb.object.visible = guided || !syncing;
+    orb.object.visible = !voiceChoice && (guided || !syncing);
     const detail = voice.step.startsWith('compare-') && guided ? voice.step.slice(8) : voice.detail;
     const onPlateMicros = compare && detail === 'micros';
     const expanded = !onPlateMicros && !['none', 'help', 'recipe'].includes(detail);
@@ -352,7 +354,7 @@ export function mountSpace(T, scene) {
       };
       const showTables = detail === 'nutrition' || (detail === 'micros' && !onPlateMicros);
       const crowded = showTables && (cooking || screen === 'today' || savedPlan);
-      const stateLine = guided && over && !expanded ? state + '  ·  Stop' : state;
+      const stateLine = guided && !expanded ? state + '  ·  Stop' : state;
       lettering(
         'orb-state',
         stateLine,
@@ -1124,7 +1126,16 @@ export function mountSpace(T, scene) {
     for (const prop of Object.values(props)) prop.visible = false;
     for (const { dish } of settings) dish.object.visible = false;
     if (spatial) {
-      if (['demo-options', 'reset'].includes(screen)) demoMenu();
+      if (voiceChoice) {
+        const ready = voice.phase === 'ready';
+        heading = ready ? 'Cook with voice' : 'Microphone access';
+        const description = ready ? 'Allow microphone input to use voice.' : voice.message;
+        lettering('voice-choice-title', heading, 0, 163, 580, 30);
+        lettering('voice-choice-message', description, 0, 225, 580, 21);
+        button('voice', ready ? 'Enable voice' : 'Retry microphone', 0, 310, 280, 'primary');
+        button('stop-voice', 'Stop voice', 0, 395, 230);
+        copy.push(heading, description);
+      } else if (['demo-options', 'reset'].includes(screen)) demoMenu();
       else if (compare) comparison();
       else if (screen === 'today' || savedPlan) today();
       else if (screen === 'dishes') question('No matches yet');
@@ -1138,6 +1149,7 @@ export function mountSpace(T, scene) {
       );
     if (
       spatial &&
+      !voiceChoice &&
       data.goal &&
       [
         'scan',

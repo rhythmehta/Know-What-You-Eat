@@ -181,6 +181,8 @@ const speech = createSpeech({
   },
 });
 voice.supported = speech.supported;
+// The first button press lets the browser play the prompt and request the mic.
+if (voice.supported) voice.phase = 'ready';
 // Sample once, in the floor reference space. The surface then stays in
 // the kitchen even when the wearer turns, leans in or changes posture.
 AFRAME.registerComponent('fit-at-entry', {
@@ -246,7 +248,7 @@ function paint(redraw = false) {
   room.rotation.x = view.incline;
   room.position.y = 1.6 - Math.cos(view.incline) * dy;
   room.position.z = -Math.sin(view.incline) * dy;
-  syncShelf(ui, focus, shelfActive, voice.active);
+  syncShelf(ui, focus, shelfActive, voice.active || ['ready', 'permission'].includes(voice.phase));
   screenMesh.visible = !view.spatial;
   if (view.spatial) return view;
   const detail = drawPanel(ctx, ui, focus, shelfActive, immersive, voice);
@@ -329,7 +331,9 @@ function updatePanel(restore = false, preferred = null) {
   const detail = adjusting ? servingsText(ui.draft.servings) + ' with ' + ui.draft.green : ui.note;
   const message =
     voice.active && ui.screen !== 'sync'
-      ? [voice.phase, voice.question, voice.error].filter(Boolean).join('. ')
+      ? [voice.phase, voice.phase === 'loading' ? voice.message : voice.question, voice.error]
+          .filter(Boolean)
+          .join('. ')
       : [heading, ui.warning, detail, voice.message].filter(Boolean).join('. ');
   if (status.textContent !== message) status.textContent = message;
   const old = new Map([...panel.children].map((el) => [el.dataset.action, el]));
@@ -349,7 +353,8 @@ function updatePanel(restore = false, preferred = null) {
       button.addEventListener('focus', () => hover(action));
       button.addEventListener('blur', () => hover(null));
       button.addEventListener('click', () => choose(action));
-      actions.insertBefore(button, actions.querySelector('[data-action="voice"]'));
+      if (action === 'stop-voice') actions.append(button);
+      else actions.insertBefore(button, actions.querySelector('[data-action="voice"]'));
     }
     keys.delete(action);
     if (button.textContent !== label) button.textContent = label;
@@ -405,6 +410,12 @@ function choose(action, event) {
     (!point || !transition.point || point.distanceTo(transition.point) < 0.1)
   )
     return;
+  if (action === 'stop-voice') {
+    const fromKeys = !event && a11y.contains(document.activeElement);
+    speech.stop();
+    if (fromKeys) updatePanel(true);
+    return;
+  }
   if (action === 'voice') {
     voice.error = '';
     missedAnswers = 0;

@@ -43,11 +43,14 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
       case 'not-allowed':
       case 'NotAllowedError':
       case 'SecurityError':
-        return finish('error', 'Allow microphone access to use voice.');
+        return finish('permission', 'Allow microphone access in browser settings, then retry.');
       case 'audio-capture':
       case 'NotFoundError':
       case 'NotReadableError':
-        return finish('error', 'Microphone unavailable. Check your device.');
+        return finish(
+          'permission',
+          'Check that your microphone is available and allowed, then retry.',
+        );
       case 'service-not-allowed':
       case 'language-not-supported':
         return finish('error', 'Voice unavailable here. Use the controls.');
@@ -114,7 +117,12 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
           if (turn === id) failed(error);
         };
         mic.onnomatch = mic.onend = () => silence('no-speech');
-        if (Local) onChange({ active, phase: 'loading', message: 'Opening microphone…' });
+        if (Local)
+          onChange({
+            active,
+            phase: 'loading',
+            message: 'Allow microphone access if your browser asks.',
+          });
         if (turn !== id) return;
         mic.start();
         if (!Local && turn === id) mic.onstart();

@@ -155,8 +155,8 @@ test('manual navigation, stop and disposal invalidate queued callbacks', (t) => 
 test('missing audio uses captions and recognition failures require a new gesture', (t) => {
   const { voice, mics, latest } = fixture(t, { Audio: null });
   for (const [error, phase, message] of [
-    ['not-allowed', 'error', /microphone access/i],
-    ['audio-capture', 'error', /microphone unavailable/i],
+    ['not-allowed', 'permission', /microphone access/i],
+    ['audio-capture', 'permission', /microphone is available/i],
     ['no-speech', 'paused', /no speech/i],
     ['network', 'paused', /connection/i],
   ]) {

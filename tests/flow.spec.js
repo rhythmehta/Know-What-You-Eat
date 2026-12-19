@@ -16,6 +16,18 @@ const panel = (page) => page.locator('#accessible');
 const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('kwye.v1')));
 const control = (action) => `#panel .interactive[data-action="${action}"]`;
 
+async function openManual(page) {
+  await page.goto('/');
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.locator('#actions [data-action="stop-voice"]').press('Enter');
+}
+
+async function reloadManual(page) {
+  await page.reload();
+  await expect(page.locator('#loading')).toBeHidden();
+  await page.locator('#actions [data-action="stop-voice"]').press('Enter');
+}
+
 async function screen(page, name) {
   await expect(page.locator('a-scene')).toHaveAttribute('data-screen', name);
   await expect(page.locator('#loading')).toBeHidden();
@@ -130,7 +142,7 @@ async function capture(page, name) {
 }
 
 async function start(page) {
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'health');
   await expect(page.locator('#mode-label')).toContainText(/desktop/i);
   await select(page, 'skip-health', 'scan');
@@ -254,6 +266,39 @@ test('the ceramic nutrition rim opens the right dish without moving its place se
   expect(selected).toMatchObject({ ...right, servings: 2 });
 });
 
+test('voice starts with a choice and permission denial allows retry or controls', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.microphoneRequests = 0;
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async () => {
+        window.microphoneRequests++;
+        throw new DOMException('Permission denied', 'NotAllowedError');
+      },
+    });
+    HTMLMediaElement.prototype.play = () => Promise.reject(new Error('Audio unavailable'));
+  });
+  await page.goto('/');
+  await screen(page, 'health');
+  await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'ready');
+  await expect(panel(page)).toContainText('Allow microphone input');
+  expect(await page.evaluate(() => window.microphoneRequests)).toBe(0);
+  await select(page, 'voice', 'health');
+  await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'permission', {
+    timeout: 30_000,
+  });
+  await expect(panel(page)).toContainText('Allow microphone access in browser settings');
+  await expect(page.locator('#actions [data-action="voice"]')).toHaveText('Retry microphone');
+  await page.locator('#actions [data-action="voice"]').press('Enter');
+  await expect.poll(() => page.evaluate(() => window.microphoneRequests)).toBe(2);
+  await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'permission');
+  await select(page, 'stop-voice', 'health');
+  await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'idle');
+  expect(await state(page)).toBeNull();
+  await select(page, 'skip-health', 'scan');
+});
+
 test('voice unavailable leaves the profile opt-in and skip controls intact', async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined }),
@@ -327,7 +372,7 @@ test('log the saved meal in one action, undo, then adjust only what changed', as
   await expect(panel(page)).toContainText('2,020 mg');
   await select(page, 'back', 'today');
 
-  await page.reload();
+  await reloadManual(page);
   await screen(page, 'scan');
   await capture(page, 'resume');
   await select(page, 'log', 'today', { double: true });
@@ -339,7 +384,7 @@ test('log the saved meal in one action, undo, then adjust only what changed', as
     { ...saved.meals[0], status: 'eaten', eatenDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
   ]);
   await capture(page, 'quick-log');
-  await page.reload();
+  await reloadManual(page);
   await screen(page, 'scan');
   await expect(page.locator(control('log'))).toHaveCount(0);
   await select(page, 'today', 'today');
@@ -383,7 +428,7 @@ test('log the saved meal in one action, undo, then adjust only what changed', as
   });
   await nutritionDetails(page, /1[,\s]?715/);
   await capture(page, 'logged');
-  await page.reload();
+  await reloadManual(page);
   await screen(page, 'scan');
   await select(page, 'today', 'today');
   await expect(page.locator(control('log'))).toHaveCount(0);
@@ -471,7 +516,7 @@ test('cancel correction, recover from no matches and discard a recipe draft', as
 });
 
 test('cancel profile import and only reset saved data after confirmation', async ({ page }) => {
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'health');
   await page.locator('#actions [data-action="connect-health"]').press('Enter');
   await expect(page.locator('a-scene')).toHaveAttribute('data-screen', 'sync');
@@ -490,7 +535,7 @@ test('cancel profile import and only reset saved data after confirmation', async
   await select(page, 'demo-options', 'demo-options');
   await select(page, 'reset', 'reset');
   await select(page, 'confirm-reset', 'health');
-  await page.reload();
+  await reloadManual(page);
   await screen(page, 'health');
   expect(await state(page)).toBeNull();
   await capture(page, 'setup');
@@ -571,7 +616,7 @@ test('one fullscreen control, no hidden hit targets and all controls fit after r
     )
       external.push(req.url());
   });
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'health');
   await expect(page.locator('.a-enter-vr-button')).toHaveCount(0);
   await expect(page.locator('#expand')).toBeVisible();
@@ -636,7 +681,7 @@ test('one fullscreen control, no hidden hit targets and all controls fit after r
 test('one optional profile import personalizes the kitchen and preserves meals across disconnects', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'health');
   await expect(panel(page)).toContainText(/sample|demo|simulated/i);
   expect(
@@ -652,7 +697,7 @@ test('one optional profile import personalizes the kitchen and preserves meals a
     await expect(panel(page)).toContainText(summary);
   }
   await capture(page, 'connected');
-  await page.reload();
+  await reloadManual(page);
   await screen(page, 'scan');
   await nutritionDetails(page, '600 kcal');
   await select(page, 'today', 'today');
@@ -694,7 +739,7 @@ test('one optional profile import personalizes the kitchen and preserves meals a
 });
 
 test('keyboard focus follows the task and comes back from detail views', async ({ page }) => {
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'health');
   const key = (action) => page.locator('#actions [data-action="' + action + '"]');
   await expect(key('continue')).toHaveCount(0);
@@ -754,7 +799,7 @@ test('returning users retain old meals and see the expanded micros', async ({ pa
     ];
     localStorage.setItem('kwye.v1', JSON.stringify({ goal: 'strength', meals }));
   });
-  await page.goto('/');
+  await openManual(page);
   await screen(page, 'scan');
   await select(page, 'today', 'today');
   await select(page, 'micros', 'micros');

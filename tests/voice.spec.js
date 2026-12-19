@@ -123,6 +123,8 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   }, clips);
   await page.goto('/');
   await expect(page.locator('a-scene')).toHaveAttribute('data-screen', 'health');
+  await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'ready');
+  await expect(page.locator('#actions [data-action="voice"]')).toHaveText('Enable voice');
   expect(await page.evaluate(() => window.turns.length)).toBe(0);
   await page.locator('#actions [data-action="voice"]').press('Enter');
   let misses = 0;
@@ -133,7 +135,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
           const { voice } = document.querySelector('a-scene').dataset;
           return (
             (voice === 'listening' && !!window.playAnswer) ||
-            ['error', 'unsupported', 'paused'].includes(voice) ||
+            ['error', 'permission', 'unsupported', 'paused'].includes(voice) ||
             (voice === 'idle' && window.turns.length)
           );
         },
@@ -297,7 +299,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
     () => {
       const { voice } = document.querySelector('a-scene').dataset;
       return (
-        ['error', 'unsupported', 'paused'].includes(voice) ||
+        ['error', 'permission', 'unsupported', 'paused'].includes(voice) ||
         (voice === 'idle' && window.turns.length)
       );
     },
