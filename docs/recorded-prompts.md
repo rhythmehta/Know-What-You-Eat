@@ -1,6 +1,6 @@
 ## Recorded prompts
 
-These 38 MP3s were generated with ElevenLabs V4 using Sarah, a warm and reassuring English voice. Each line uses one take. The browser plays the matching local clip and opens the microphone when it finishes. Current nutrition figures and meal quantities appear in the interface.
+These 37 MP3s were generated with ElevenLabs V4 using Sarah, a warm and reassuring English voice. Each line uses one take. The browser plays the matching local clip and opens the microphone when it finishes. Current nutrition figures and meal quantities appear in the interface.
 
 | Clip | Script |
 | --- | --- |
@@ -39,6 +39,5 @@ These 38 MP3s were generated with ElevenLabs V4 using Sarah, a warm and reassuri
 | `micros.mp3` | Ready to go back or stop listening? |
 | `demo.mp3` | Would you like to return to the kitchen or restart the demo? |
 | `restart.mp3` | Use the button to restart the demo, or say cancel. |
-| `retry.mp3` | I didn’t catch that. Let’s try again. |
 | `captions-on.mp3` | Captions on. |
 | `captions-off.mp3` | Captions off. |

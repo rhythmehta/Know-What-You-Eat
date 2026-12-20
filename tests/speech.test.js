@@ -4,7 +4,7 @@ import { createSpeech } from '../src/speech.js';
 import { createLocalRecognition } from '../src/local-recognition.js';
 
 // Each speech event is controlled by the test. No browser, audio or network.
-function fixture(t, options = {}) {
+function fixture(t, options = {}, accept = () => true) {
   const prompts = [],
     mics = [],
     changes = [],
@@ -42,6 +42,7 @@ function fixture(t, options = {}) {
     env,
     onChange: (event) => changes.push(event),
     onAnswer(text) {
+      if (!accept(text)) return false;
       answers.push(text);
       if (answers.length === 1) voice.ask('Second?', { clip: 'second' });
       else voice.stop();
@@ -67,7 +68,7 @@ test('only explicit start activates input and each final answer advances exactly
   assert.equal(mics.length, 0);
   prompts[0].onend();
   assert.equal(mics[0].lang, 'en-US');
-  assert.equal(mics[0].continuous, false);
+  assert.equal(mics[0].continuous, true);
   assert.equal(mics[0].interimResults, false);
   mics[0].answer('partial', false);
   assert.deepEqual(answers, []);
@@ -82,6 +83,43 @@ test('only explicit start activates input and each final answer advances exactly
   assert.deepEqual(answers, ['tofu', 'yes']);
   assert.deepEqual(latest(), { active: false, phase: 'idle', message: '' });
   assert.equal(timers.size, 0);
+});
+
+test('missed and empty replies keep the same microphone open without replaying the question', (t) => {
+  const { voice, prompts, mics, answers, latest, timers } = fixture(
+    t,
+    {},
+    (text) => text === 'tofu',
+  );
+  voice.start('Tofu or feta?', { clip: 'cubes' });
+  prompts[0].onend();
+  const mic = mics[0];
+  mic.answer('');
+  mic.answer('[unk]');
+  mic.answer('something else');
+  assert.equal(latest().phase, 'listening');
+  assert.equal(prompts.length, 1);
+  assert.deepEqual(mics, [mic]);
+  assert.equal(mic.aborted, undefined);
+  assert.equal(timers.size, 0);
+  mic.answer('tofu');
+  assert.deepEqual(answers, ['tofu']);
+  assert.ok(mic.aborted);
+  assert.equal(prompts.length, 2);
+});
+
+test('a missed optional follow-up keeps listening once the user has replied', (t) => {
+  const { voice, mics, latest, timers } = fixture(t, { Audio: null }, (text) => text === 'undo');
+  voice.start('Meal logged.', { optional: true });
+  const mic = mics[0];
+  assert.equal(timers.size, 1);
+  mic.answer('');
+  assert.equal(timers.size, 1);
+  mic.answer('missed');
+  assert.equal(timers.size, 0);
+  assert.equal(latest().phase, 'listening');
+  voice.stop();
+  assert.ok(mic.aborted);
 });
 
 test('a logged meal accepts a follow-up but silence closes voice without an error', (t) => {
@@ -106,8 +144,8 @@ test('a logged meal accepts a follow-up but silence closes voice without an erro
   mics.at(-1).answer('undo log');
   assert.deepEqual(answers, ['undo log']);
   prompts.at(-1).onend();
-  timers.keys().next().value();
-  assert.equal(latest().phase, 'paused');
+  assert.equal(latest().phase, 'listening');
+  assert.equal(timers.size, 0);
 });
 
 test('import releases the microphone and resumes only with an explicit next question', (t) => {
@@ -171,7 +209,7 @@ test('missing audio uses captions and recognition failures require a new gesture
   }
 });
 
-test('visibility changes, pagehide and timeouts always release the microphone', (t) => {
+test('visibility changes, pagehide and explicit stop release the microphone', (t) => {
   const { voice, env, prompts, mics, latest, timers } = fixture(t);
   voice.start('Question', { clip: 'prompt' });
   prompts[0].onerror({ error: 'voice-unavailable' });
@@ -189,9 +227,9 @@ test('visibility changes, pagehide and timeouts always release the microphone', 
   assert.ok(mics[1].aborted);
   voice.start('Last', { clip: 'prompt' });
   prompts[2].onend();
-  timers.keys().next().value();
+  assert.equal(timers.size, 0);
+  voice.stop();
   assert.ok(mics[2].aborted);
-  assert.match(latest().message, /timed out/);
   assert.equal(latest().active, false);
 });
 
@@ -223,10 +261,10 @@ test('a late permission grant after stop releases every audio track without star
   assert.equal(stopped, 2);
 });
 
-test('a retry plays both clips before listening, and a stalled clip falls back to captions', (t) => {
+test('a lead and question play before listening, and a stalled clip falls back to captions', (t) => {
   const { voice, prompts, mics, timers, latest } = fixture(t);
-  voice.start('Please try again. Which dish?', { leadClip: 'retry', clip: 'dishes' });
-  assert.match(prompts[0].src, /retry\.mp3$/);
+  voice.start('Captions on. Which dish?', { leadClip: 'captions-on', clip: 'dishes' });
+  assert.match(prompts[0].src, /captions-on\.mp3$/);
   assert.equal(mics.length, 0);
   prompts[0].onend();
   assert.match(prompts[1].src, /dishes\.mp3$/);

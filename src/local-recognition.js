@@ -162,9 +162,8 @@ export function createLocalRecognition(env) {
         const rate = context.sampleRate;
         this.decoder = new model.KaldiRecognizer(rate, grammar);
         this.decoder.on('result', ({ result }) => {
-          const transcript = result?.text?.trim();
-          if (!transcript || this.aborted) return;
-          this.abort();
+          if (this.aborted) return;
+          const transcript = result?.text?.trim() ?? '';
           this.onresult({ results: [{ isFinal: true, 0: { transcript } }] });
         });
         this.decoder.on('error', () => this.fail('decoder'));

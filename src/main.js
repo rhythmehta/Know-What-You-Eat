@@ -117,7 +117,6 @@ const voice = {
   message: '',
 };
 let resumeStep = 'start';
-let missedAnswers = 0;
 function dismissDetail() {
   voice.detail = 'none';
   if (voice.step.startsWith('compare-')) voice.step = 'start';
@@ -129,7 +128,6 @@ function askAgain(prefix = '') {
   const leadClip = {
     'Captions on.': 'captions-on',
     'Captions off.': 'captions-off',
-    'I didn’t catch that.': 'retry',
   }[prefix];
   speech.ask([reply, question].filter(Boolean).join(' '), { optional, clip, leadClip });
 }
@@ -145,38 +143,30 @@ const speech = createSpeech({
   },
   onAnswer(answer) {
     const result = interpret(ui, voice.step, answer);
-    if (result?.stop) return speech.stop();
-    if (result?.captions !== undefined) {
-      missedAnswers = 0;
+    if (!result) {
+      if (!voice.error) {
+        voice.error = 'Not recognized · Try again';
+        updatePanel();
+      }
+      return false;
+    }
+    voice.error = '';
+    if (result.stop) return speech.stop();
+    if (result.repeat) return askAgain();
+    if (result.captions !== undefined) {
       voice.captions = result.captions;
-      voice.error = '';
       return askAgain(voice.captions ? 'Captions on.' : 'Captions off.');
     }
     const close =
       /^(?:go )?back[.!?]?$/i.test(answer.trim()) &&
       (voice.detail !== 'none' || voice.step.startsWith('compare-'));
-    if (close || result?.detail || result?.actions?.[0] === 'micros') {
-      missedAnswers = 0;
+    if (close || result.detail || result.actions?.[0] === 'micros') {
       // Requests change the view, never the portion or the question in progress.
       dismissDetail();
-      voice.error = '';
       if (!close) voice.detail = result.detail ?? 'micros';
       updatePanel();
       return askAgain();
     }
-    if (!result || result.repeat) {
-      if (!result && ++missedAnswers >= 2) {
-        speech.stop();
-        voice.phase = 'paused';
-        voice.message = 'Use the controls or choose Retry voice.';
-        updatePanel();
-        return;
-      }
-      voice.error = result ? '' : 'Not recognized · Try again';
-      askAgain(result ? '' : 'I didn’t catch that.');
-      return;
-    }
-    missedAnswers = 0;
     applyActions(result.actions || [], result.step);
   },
 });
@@ -418,7 +408,6 @@ function choose(action, event) {
   }
   if (action === 'voice') {
     voice.error = '';
-    missedAnswers = 0;
     if (voice.active) speech.stop();
     else {
       dismissDetail();
@@ -457,7 +446,6 @@ function applyActions(sequence, nextStep, fromKeys = false, hand, point) {
   if (action === 'micros') resumeStep = voice.step;
   if (before === 'micros' && action === 'back') nextStep = resumeStep;
   voice.error = '';
-  missedAnswers = 0;
   voice.detail = 'none';
   lastControl.set(before, action);
   for (const command of sequence) dispatch(command);

@@ -149,7 +149,7 @@ For a desktop walkthrough, open the **Local** URL in a WebGL 2 browser and use t
 
 ## Try it by voice
 
-Choose **Enable voice** on startup and allow microphone access when prompted. If access is blocked, allow it in browser settings and choose **Retry microphone**, or choose **Stop voice** to continue with the controls. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. The current question appears by default and examples stay visible while listening. Say **Help** for more guidance. After two unrecognized replies, use the controls or choose **Retry voice**. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
+Choose **Enable voice** on startup and allow microphone access when prompted. If access is blocked, allow it in browser settings and choose **Retry microphone**, or choose **Stop voice** to continue with the controls. The first turn loads an English model from this app (about 39 MiB). The orb shows dots while preparing, a speaker while asking a question and a waveform when it is your turn. Wait for **Listening** before each answer. The current question appears by default and examples stay visible while listening. Say **Help** for more guidance. If a reply is missed, **Try again** appears while the microphone stays open. Select the orb again at any time or say **Stop listening** on your turn to return to manual controls.
 
 While choosing a dish, read calories per serving and the protein, carbs and fat on each rim. The shared **Today** line uses the active profile and logged intake. The muted section of a bar shows intake so far and the bright section shows the serving’s addition. Say **“Help”** for examples.
 
@@ -180,7 +180,7 @@ Try this sequence with a fresh profile. Give each quoted answer on its own turn.
 
 ### Log a meal in one reply
 
-When the [planned dish](docs/voice-planned.png) is in front of you, say **“Log as eaten”** or **“Log it”**. The app uses the saved portion and ingredients. A checkmark appears on the plate and the sunrise shows updated daily totals. You can finish there. The guide listens for an optional follow-up and closes quietly after 15 seconds of silence.
+When the [planned dish](docs/voice-planned.png) is in front of you, say **“Log as eaten”** or **“Log it”**. The app uses the saved portion and ingredients. A checkmark appears on the plate and the sunrise shows updated daily totals. You can finish there. The guide listens for an optional follow-up and closes quietly after 15 seconds if you do not reply.
 
 | What you need           | What to say                                                                                               |
 | ----------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -241,7 +241,7 @@ npm test
 ```
 
 - `npm run test:unit` covers the model, meal state, spoken answers, timing, cancellation and permission handling.
-- `KWYE_VOICE_WAV=1 npm test` on macOS adds a 25-turn test that feeds synthetic speech through the real audio worklet, worker and decoder. This uses the Samantha voice, `say` and `afconvert`. No physical microphone or speaker is used.
+- `KWYE_VOICE_WAV=1 npm test` on macOS adds a 24-reply test that feeds synthetic speech through the real audio worklet, worker and decoder. This uses the Samantha voice, `say` and `afconvert`. No physical microphone or speaker is used.
 - `npm run test:ui` runs the Chromium desktop and emulated WebXR checks. Screenshots go to `test-results/`.
 - `npx playwright test tests/xr.spec.js` runs just the stereo Quest 3 emulation. The emulator is injected by Playwright and is absent from the shipped app.
 

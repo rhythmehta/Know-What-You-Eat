@@ -16,7 +16,6 @@ const script = [
   ['the one on the right', 'dishes', 'compare-protein', 'protein'],
   ['plan this meal', 'recipe', 'start', 'recipe'],
   ['no', 'review', 'start'],
-  ['no', 'review', 'start'],
   ["I'd like one and a half portions", 'review', 'start', 'portion'],
   ['show details', 'review', 'green', 'greens'],
   ['hide details', 'review', 'green', 'details', 'nutrition'],
@@ -93,30 +92,28 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         return super.play();
       }
     };
-    let audio;
+    let audio, feed;
+    window.micStarts = 0;
+    window.playAnswer = async (index) => {
+      const clip = clips[index];
+      const samples = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0));
+      const wave = audio.createBufferSource();
+      wave.buffer = await audio.decodeAudioData(samples.buffer);
+      wave.connect(feed);
+      const meal = JSON.parse(localStorage.getItem('kwye.v1'))?.meals[0];
+      turns.push({ meal, track: feed.stream.getAudioTracks()[0] });
+      wave.start(audio.currentTime + 0.4);
+    };
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       value: async () => {
         if (promptAudio && !promptAudio.ended && !promptAudio.paused)
           throw new Error('Listening during prompt');
         if (document.querySelector('a-scene').dataset.screen === 'sync')
           throw new Error('Listening during profile import');
-        const clip = clips[turns.length];
-        if (!clip) throw new Error('Unexpected extra turn');
         audio ??= new AudioContext();
         await audio.resume();
-        const samples = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0));
-        const wave = audio.createBufferSource();
-        wave.buffer = await audio.decodeAudioData(samples.buffer);
-        const feed = audio.createMediaStreamDestination();
-        wave.connect(feed);
-        const meal = JSON.parse(localStorage.getItem('kwye.v1'))?.meals[0];
-        turns.push({ meal, track: feed.stream.getAudioTracks()[0] });
-        // Hold the answer until the listening UI has rendered and the test
-        // has captured it. A slow software GPU must not skip the detail view.
-        window.playAnswer = () => {
-          window.playAnswer = null;
-          wave.start(audio.currentTime + 0.4);
-        };
+        feed = audio.createMediaStreamDestination();
+        window.micStarts++;
         return feed.stream;
       },
     });
@@ -128,18 +125,22 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   expect(await page.evaluate(() => window.turns.length)).toBe(0);
   await page.locator('#actions [data-action="voice"]').press('Enter');
   let misses = 0;
-  for (const [answer, screen, step = 'start', capture, detail = 'none'] of script) {
+  for (const [
+    index,
+    [answer, screen, step = 'start', capture, detail = 'none'],
+  ] of script.entries()) {
+    const micStarts = index + 1 - misses;
     await test.step(`Hear ${screen} / ${step} and answer “${answer}”`, async () => {
       await page.waitForFunction(
-        () => {
+        (expectedMicStarts) => {
           const { voice } = document.querySelector('a-scene').dataset;
           return (
-            (voice === 'listening' && !!window.playAnswer) ||
+            (voice === 'listening' && window.micStarts === expectedMicStarts) ||
             ['error', 'permission', 'unsupported', 'paused'].includes(voice) ||
             (voice === 'idle' && window.turns.length)
           );
         },
-        undefined,
+        micStarts,
         { timeout: 110000 },
       );
       const state = await page.locator('a-scene').evaluate((scene) => {
@@ -286,12 +287,16 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
         );
         await page.screenshot({ path: 'test-results/voice-' + capture + '.png' });
       }
-      await page.evaluate(() => window.playAnswer());
-      if (answer === 'no' && ++misses === 2) {
-        await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'paused');
-        const retry = page.locator('#actions [data-action="voice"]');
-        await expect(retry).toHaveText('Retry voice');
-        await retry.press('Enter');
+      const promptCount = await page.evaluate(() => window.promptClips.length);
+      await page.evaluate((index) => window.playAnswer(index), index);
+      if (answer === 'no' || answer.startsWith('do not ')) {
+        misses++;
+        await expect(page.locator('#status')).toContainText('Try again', { timeout: 15_000 });
+        await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'listening');
+        expect(await page.evaluate(() => [window.micStarts, window.promptClips.length])).toEqual([
+          micStarts,
+          promptCount,
+        ]);
       }
     });
   }
@@ -316,10 +321,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
   const clipsPlayed = await page.evaluate(() => window.promptClips);
   expect(clipsPlayed[0]).toMatch(/welcome\.mp3$/);
   expect(clipsPlayed).toEqual(
-    expect.arrayContaining([
-      expect.stringMatching(/retry\.mp3$/),
-      expect.stringMatching(/adjust-(?:review|unavailable)\.mp3$/),
-    ]),
+    expect.arrayContaining([expect.stringMatching(/adjust-(?:review|unavailable)\.mp3$/)]),
   );
   expect(result.scene, result.status).toMatchObject({
     voice: 'idle',
@@ -327,6 +329,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
     screen: 'today',
   });
   expect(result.turns.map((t) => t.state)).toEqual(answers.map(() => 'ended'));
+  expect(await page.evaluate(() => window.micStarts)).toBe(answers.length - misses);
   expect(result.saved).toMatchObject({ goal: 'strength', healthConnected: true });
   expect(result.turns[answers.indexOf('save plan')].meal).toBeUndefined();
   const before = (phrase) => result.turns[answers.indexOf(phrase)].meal;

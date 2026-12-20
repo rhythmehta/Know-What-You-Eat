@@ -1,7 +1,7 @@
 import { createLocalRecognition } from './local-recognition.js';
 
-// One prompt and one final answer per turn. Only start() may activate voice.
-// The caller handles the answer synchronously, then calls ask() or stop().
+// Only start() may activate voice. onAnswer returns false to keep listening
+// on this turn, or handles an accepted answer by calling ask(), hold() or stop().
 export function createSpeech({ onChange, onAnswer, env = window }) {
   const Local = createLocalRecognition(env);
   // The actual browser always decodes locally. Only injected test doubles
@@ -83,6 +83,18 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
       else failed(code);
     }
 
+    function receive(text) {
+      if (turn !== id) return;
+      if (hidden()) return pause();
+      // A quiet optional follow-up can end on its own. Once the wearer
+      // attempts an answer, leave listening open for their next reply.
+      if (!text && optional) return;
+      const accepted = onAnswer(text) !== false;
+      if (turn !== id) return;
+      if (accepted) cancelTurn();
+      else timers.clearTimeout(deadline);
+    }
+
     function listen() {
       if (turn !== id) return;
       if (hidden()) return pause();
@@ -91,14 +103,14 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
       try {
         mic = new Recognition();
         mic.lang = 'en-US';
-        mic.continuous = false;
+        mic.continuous = true;
         mic.interimResults = false;
         mic.maxAlternatives = 1;
         mic.onstart = () => {
           if (turn !== id) return;
           if (hidden()) return pause();
           timers.clearTimeout(deadline);
-          deadline = timers.setTimeout(() => silence('timeout'), 15000);
+          if (optional) deadline = timers.setTimeout(() => silence('timeout'), 15000);
           onChange({ active, phase: 'listening', message: question });
         };
         mic.onresult = ({ results, resultIndex = 0 }) => {
@@ -106,17 +118,16 @@ export function createSpeech({ onChange, onAnswer, env = window }) {
           if (hidden()) return pause();
           for (let i = resultIndex; i < results.length; i++) {
             if (!results[i].isFinal) continue;
-            const text = results[i][0]?.transcript?.trim();
-            if (!text) return silence('no-speech');
-            cancelTurn();
-            return onAnswer(text);
+            receive(results[i][0]?.transcript?.trim() ?? '');
+            if (turn !== id) return;
           }
         };
         mic.onerror = ({ error }) => {
           if (error === 'no-speech') return silence(error);
           if (turn === id) failed(error);
         };
-        mic.onnomatch = mic.onend = () => silence('no-speech');
+        mic.onnomatch = () => receive('');
+        mic.onend = () => silence('no-speech');
         if (Local)
           onChange({
             active,

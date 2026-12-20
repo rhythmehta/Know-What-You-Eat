@@ -6,7 +6,7 @@ The current design addresses feedback from the demo. Earlier screenshots and the
 
 The question appears by default beside the voice orb. While listening, a short line shows acceptable replies. The serving question names all four supported sizes. “I'd like one and a half portions”, “make it half” and “the one on the left” are accepted in the relevant step. The recognizer and dialogue share a limited vocabulary. Whole-answer matching keeps negations and mixed requests from committing a meal.
 
-After one unrecognized reply the question stays active and examples reappear. A second miss stops voice and returns the wearer to the controls with **Retry voice**. Captions can be toggled. Examples remain visible during listening, including when prompt audio is muted. The [bundled voice recordings](recorded-prompts.md) start on the wearer’s gesture and play before the microphone opens. Captions support recovery when playback is unavailable.
+After an unrecognized reply, the same question and examples stay visible with a **Try again** cue. The microphone stays open so the wearer can answer immediately. Captions can be toggled. Examples remain visible during listening, including when prompt audio is muted. The [bundled voice recordings](recorded-prompts.md) start on the wearer’s gesture and play before the microphone opens. Captions support recovery when playback is unavailable.
 
 [Voice prompt](quest-feedback/voice-prompt.png)
 
