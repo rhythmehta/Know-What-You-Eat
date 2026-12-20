@@ -33,6 +33,7 @@ const script = [
   ['stop listening', 'today', 'start', 'logged'],
 ];
 const answers = script.map(([answer]) => answer);
+const missedReplies = new Set(['no', 'do not save plan', 'do not confirm log']);
 const macros = ['protein', 'carbs', 'fat'];
 const micros = ['iron', 'calcium', 'magnesium', 'potassium', 'vitaminC', 'zinc'];
 
@@ -289,7 +290,7 @@ test('real local speech decoder logs in one turn, undoes and adjusts without a m
       }
       const promptCount = await page.evaluate(() => window.promptClips.length);
       await page.evaluate((index) => window.playAnswer(index), index);
-      if (answer === 'no' || answer.startsWith('do not ')) {
+      if (missedReplies.has(answer)) {
         misses++;
         await expect(page.locator('#status')).toContainText('Try again', { timeout: 15_000 });
         await expect(page.locator('a-scene')).toHaveAttribute('data-voice', 'listening');
